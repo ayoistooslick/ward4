@@ -69,7 +69,7 @@ def face_expression(kind, state):
         mouth,brows=expressions[kind]
         if state=="distressed" and kind not in ("pain","cough","panic","breathless","wince","afraid"):
             mouth='<path d="M218 253 Q253 229 289 253"'
-    return f'<g fill="none" stroke="#553A35" stroke-width="7" stroke-linecap="round">{brows}{mouth}/></g>'
+    return f'<g fill="none" stroke="#553A35" stroke-width="7" stroke-linecap="round">{brows}/>{mouth}/></g>'
 
 def make_svg(c, state):
     nurse = c["type"]=="nurse"
