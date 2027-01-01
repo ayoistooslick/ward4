@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 1,
-  "artDirection": "original outlined, softly shaded 2D cartoon",
+  "schemaVersion": 2,
+  "artDirection": "polished outlined 2D cartoon illustration with layered gradients, soft painted shading and expressive character silhouettes",
   "characters": [
     {
       "id": "nurse",
