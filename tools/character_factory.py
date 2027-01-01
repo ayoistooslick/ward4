@@ -147,7 +147,18 @@ def make_svg(c, state):
 def render_character(c):
     frames=[]
     for state in c["states"]:
-        raw=cairosvg.svg2png(bytestring=make_svg(c,state).encode(),output_width=W,output_height=H)
+        svg=make_svg(c,state)
+        try:
+            raw=cairosvg.svg2png(bytestring=svg.encode(),output_width=W,output_height=H)
+        except Exception:
+            import xml.etree.ElementTree as ET
+            try:
+                ET.fromstring(svg)
+            except ET.ParseError as error:
+                line,column=error.position
+                print(f"Invalid SVG for {c['id']} / {state}: line {line+1}, column {column}")
+                print(svg.splitlines()[line])
+            raise
         frames.append(Image.open(io.BytesIO(raw)).convert("RGBA"))
     atlas=Image.new("RGBA",(W*len(frames),H),(0,0,0,0))
     for i,frame in enumerate(frames):
