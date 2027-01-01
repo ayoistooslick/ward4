@@ -184,3 +184,4 @@ def main():
     print(f"Generated {len(CAST)} illustrated characters and {sum(len(c['states']) for c in CAST)} designed state poses.")
 if __name__=="__main__":
     main()
+
