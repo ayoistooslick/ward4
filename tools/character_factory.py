@@ -18,10 +18,10 @@ SKIN_SHADOW = "#805548"
 
 CAST = [
     dict(id="nurse", name="Nurse", type="nurse", gender="f", skin="#E7AD89", hair="#743D2D", gown="#C93C83", hair_style="bob", age="adult", expression="warm", states=["idle","walk","arrive","treat"]),
-    dict(id="paul", name="Paul", type="patient", gender="m", skin="#A96E51", hair="#29201E", gown="#528CB4", hair_style="short", age="middle", expression="quiet", states=["idle","distressed","treated"], detail="chest"),
+    dict(id="paul", name="Paul", type="patient", gender="m", skin="#A96E51", hair="#29201E", gown="#528CB4", hair_style="crop", age="middle", expression="quiet", states=["idle","distressed","treated"], detail="chest"),
     dict(id="ivan", name="Ivan", type="patient", gender="m", skin="#C88B69", hair="#302521", gown="#568DB6", hair_style="crop", age="young", expression="startled", states=["idle","distressed","treated"], detail="snake"),
     dict(id="sophie", name="Sophie", type="patient", gender="f", skin="#D9A17F", hair="#4B2E28", gown="#A477A1", hair_style="long", age="adult", expression="pain", states=["idle","distressed","treated"], detail="pain"),
-    dict(id="derek", name="Derek", type="patient", gender="m", skin="#9B674D", hair="#241E1D", gown="#5687A8", hair_style="short", age="young", expression="cough", states=["idle","distressed","treated"], detail="cough"),
+    dict(id="derek", name="Derek", type="patient", gender="m", skin="#9B674D", hair="#241E1D", gown="#5687A8", hair_style="crop", age="young", expression="cough", states=["idle","distressed","treated"], detail="cough"),
     dict(id="ellen", name="Ellen", type="patient", gender="f", skin="#D7AA8D", hair="#A7A19B", gown="#6388A8", hair_style="silver", age="older", expression="subdued", states=["idle","distressed","treated"], detail="stroke"),
     dict(id="noah", name="Noah", type="patient", gender="m", skin="#C68D6B", hair="#35251F", gown="#5287AA", hair_style="curl", age="teen", expression="afraid", states=["idle","distressed","treated"], detail="swelling"),
     dict(id="claire", name="Claire", type="patient", gender="f", skin="#E2B394", hair="#704A38", gown="#9677A4", hair_style="bun", age="adult", expression="panic", states=["idle","distressed","treated"], detail="panic"),
