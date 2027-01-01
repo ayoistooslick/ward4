@@ -52,6 +52,7 @@ def face_expression(kind, state):
         brows = '<path d="M190 187 Q211 174 230 185 M276 185 Q296 174 316 187" fill="none" stroke="#4C302B" stroke-width="7" stroke-linecap="round"/>'
     else:
         expressions = {
+          "warm": ('<path d="M220 247 Q255 269 286 245"', '<path d="M190 187 Q211 174 230 185 M276 185 Q296 174 316 187"'),
           "quiet": ('<path d="M220 250 Q254 254 286 249"','<path d="M190 184 Q211 178 229 185 M278 185 Q298 178 316 185"'),
           "startled": ('<ellipse cx="254" cy="253" rx="13" ry="17"','<path d="M188 177 Q209 163 229 178 M278 178 Q300 163 320 177"'),
           "pain": ('<path d="M215 252 Q252 225 290 252"','<path d="M188 190 L228 180 M278 180 L318 190"'),
