@@ -1,138 +1,186 @@
 #!/usr/bin/env python3
-"""Build original Ward 4 character atlases from deterministic vector artwork."""
+"""Generate Ward 4's illustrated character atlases.
+
+The art is authored as layered SVG, then rasterised at 2x resolution. Each
+character has a designed silhouette, hair treatment, palette and expression.
+The generated atlases are intentionally state-based; they are not advertised
+as hand-drawn frame-by-frame animation.
+"""
 from pathlib import Path
-import json, math, random
+import io, json, math
 import cairosvg
 from PIL import Image, ImageDraw
 
 OUT = Path("public/assets/characters")
-W, H = 256, 320
-PATIENTS = [
-    ("paul","Paul",47,"male","#a96f50","#33231f","#4e83a7","quiet"),
-    ("ivan","Ivan",19,"male","#c98e68","#30251f","#4f8ab0","snake"),
-    ("sophie","Sophie",33,"female","#d9a17c","#4a2e25","#9c719f","distressed"),
-    ("derek","Derek",26,"male","#9c684b","#241e1b","#5486a7","cough"),
-    ("ellen","Ellen",54,"female","#d8aa8c","#8b8178","#6087a6","quiet"),
-    ("noah","Noah",16,"male","#c68d6c","#3c2a24","#5284a4","swelling"),
-    ("claire","Claire",28,"female","#e2b293","#6a4533","#8c729b","distressed"),
-    ("marcus","Marcus",41,"male","#81543f","#201b19","#527f9d","quiet"),
-    ("grace","Grace",62,"female","#d1a18b","#aaa09a","#6484a1","quiet"),
-    ("leo","Leo",23,"male","#bd805f","#33241f","#4e86a9","distressed"),
-    ("amara","Amara",35,"female","#8b5944","#201a18","#8c729e","quiet"),
-    ("ben","Ben",30,"male","#d6a17d","#4b342b","#557e9e","distressed"),
+W, H = 512, 640
+INK = "#292936"
+SKIN_SHADOW = "#805548"
+
+CAST = [
+    dict(id="nurse", name="Nurse", type="nurse", gender="f", skin="#E7AD89", hair="#743D2D", gown="#C93C83", hair_style="bob", age="adult", expression="warm", states=["idle","walk","arrive","treat"]),
+    dict(id="paul", name="Paul", type="patient", gender="m", skin="#A96E51", hair="#29201E", gown="#528CB4", hair_style="short", age="middle", expression="quiet", states=["idle","distressed","treated"], detail="chest"),
+    dict(id="ivan", name="Ivan", type="patient", gender="m", skin="#C88B69", hair="#302521", gown="#568DB6", hair_style="crop", age="young", expression="startled", states=["idle","distressed","treated"], detail="snake"),
+    dict(id="sophie", name="Sophie", type="patient", gender="f", skin="#D9A17F", hair="#4B2E28", gown="#A477A1", hair_style="long", age="adult", expression="pain", states=["idle","distressed","treated"], detail="pain"),
+    dict(id="derek", name="Derek", type="patient", gender="m", skin="#9B674D", hair="#241E1D", gown="#5687A8", hair_style="short", age="young", expression="cough", states=["idle","distressed","treated"], detail="cough"),
+    dict(id="ellen", name="Ellen", type="patient", gender="f", skin="#D7AA8D", hair="#A7A19B", gown="#6388A8", hair_style="silver", age="older", expression="subdued", states=["idle","distressed","treated"], detail="stroke"),
+    dict(id="noah", name="Noah", type="patient", gender="m", skin="#C68D6B", hair="#35251F", gown="#5287AA", hair_style="curl", age="teen", expression="afraid", states=["idle","distressed","treated"], detail="swelling"),
+    dict(id="claire", name="Claire", type="patient", gender="f", skin="#E2B394", hair="#704A38", gown="#9677A4", hair_style="bun", age="adult", expression="panic", states=["idle","distressed","treated"], detail="panic"),
+    dict(id="marcus", name="Marcus", type="patient", gender="m", skin="#80513D", hair="#211B1A", gown="#527F9F", hair_style="close", age="middle", expression="unwell", states=["idle","distressed","treated"], detail="stomach"),
+    dict(id="grace", name="Grace", type="patient", gender="f", skin="#D0A08B", hair="#B2AAA6", gown="#6887A3", hair_style="silver", age="older", expression="quiet", states=["idle","distressed","treated"], detail="head"),
+    dict(id="leo", name="Leo", type="patient", gender="m", skin="#BC805F", hair="#33241F", gown="#4F86AA", hair_style="curl", age="young", expression="breathless", states=["idle","distressed","treated"], detail="breath"),
+    dict(id="amara", name="Amara", type="patient", gender="f", skin="#8C5945", hair="#211A19", gown="#9878A3", hair_style="natural", age="adult", expression="dizzy", states=["idle","distressed","treated"], detail="dizzy"),
+    dict(id="ben", name="Ben", type="patient", gender="m", skin="#D5A17E", hair="#4A332B", gown="#5683A4", hair_style="side", age="adult", expression="wince", states=["idle","distressed","treated"], detail="arm"),
 ]
-def esc(s): return s.replace("&","&amp;").replace("<","&lt;")
-def svg_character(name, gender, skin, hair, gown, pose, variant):
-    female = gender == "female"
-    # One shared illustration language: dark ink contour, warm skin, soft gradients and restrained highlights.
-    shift = {"idle":0,"walk":1,"arrive":2,"treat":3,"distressed":1,"treated":2}[pose]
-    arm = {
-      "idle": '<path d="M91 151 Q75 166 83 191 L94 205" />',
-      "walk": '<path d="M91 151 Q68 166 77 187 L92 198" />',
-      "arrive": '<path d="M91 151 Q76 169 88 191 L101 199" />',
-      "treat": '<path d="M91 151 Q70 165 65 186 L89 198" />',
-      "distressed": '<path d="M91 151 Q72 163 80 185 L96 194" />',
-      "treated": '<path d="M91 151 Q75 165 84 186 L97 196" />'
-    }[pose]
-    other = {
-      "idle": '<path d="M165 151 Q183 161 177 184 L164 194" />',
-      "walk": '<path d="M165 151 Q187 161 181 181 L166 195" />',
-      "arrive": '<path d="M165 151 Q183 162 173 185 L159 196" />',
-      "treat": '<path d="M165 151 Q187 159 190 180 L174 194" />',
-      "distressed": '<path d="M165 151 Q184 162 179 181 L164 193" />',
-      "treated": '<path d="M165 151 Q185 161 179 181 L164 193" />'
-    }[pose]
-    leg_shift = 8 if pose == "walk" else (-3 if pose == "arrive" else 0)
-    hair_shape = ('<path d="M91 90 Q84 42 128 38 Q174 37 171 91 L166 111 Q155 88 145 83 Q119 97 96 86 L91 111Z" fill="%s"/>' % hair) if female else ('<path d="M91 88 Q91 42 128 39 Q168 39 170 88 L157 75 Q127 68 101 82Z" fill="%s"/>' % hair)
-    extra = ""
-    if variant == "swelling": extra = '<ellipse cx="91" cy="111" rx="9" ry="13" fill="#d77f78" opacity=".65"/><ellipse cx="165" cy="111" rx="9" ry="13" fill="#d77f78" opacity=".65"/>'
-    if variant == "snake": extra = '<path d="M176 227 Q202 216 195 199 Q190 187 205 182 Q218 177 211 165" fill="none" stroke="#4c7651" stroke-width="8" stroke-linecap="round"/><path d="M207 164 l12 -4 -5 12Z" fill="#4c7651"/>'
-    if variant == "cough": extra = '<path d="M184 100 q18 -10 26 3 q-10 2 -13 12 q-5 -8 -13 -5Z" fill="#9bb8c9" opacity=".7"/>'
-    if variant == "quiet": extra = '<path d="M116 126 Q128 130 140 126" fill="none" stroke="#8d514c" stroke-width="2.5"/>'
-    if pose == "distressed": extra += '<path d="M111 126 Q128 115 145 126" fill="none" stroke="#8d514c" stroke-width="3"/>'
-    if pose == "treated": extra += '<circle cx="128" cy="58" r="20" fill="#fff" opacity=".0"/><path d="M188 43 l7 10 13 -2 -8 10 3 13 -12 -7 -11 7 3 -13 -8 -10 13 2Z" fill="#b8f36b" stroke="#263b2e" stroke-width="2"/>'
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 256 320">
+
+def hair_svg(style, color):
+    paths = {
+      "bob": f'<path d="M169 177 Q156 82 251 76 Q349 71 342 179 L337 258 Q320 279 305 243 L298 167 Q252 196 190 164 L184 257 Q160 277 151 246Z" fill="{color}" stroke="{INK}" stroke-width="9"/>',
+      "long": f'<path d="M164 177 Q160 75 255 76 Q352 77 348 181 L362 350 Q340 380 322 342 L320 174 Q254 196 190 166 L188 342 Q163 370 148 341Z" fill="{color}" stroke="{INK}" stroke-width="9"/>',
+      "silver": f'<path d="M160 182 Q160 77 255 74 Q352 78 350 183 L344 257 Q325 282 310 249 L302 165 Q251 195 193 165 L186 251 Q162 274 150 245Z" fill="{color}" stroke="{INK}" stroke-width="10"/><path d="M183 124 Q214 83 251 98 M280 91 Q325 105 331 145" fill="none" stroke="#E3DEDA" stroke-width="10" opacity=".65"/>',
+      "bun": f'<circle cx="319" cy="105" r="48" fill="{color}" stroke="{INK}" stroke-width="9"/><path d="M164 179 Q160 78 254 77 Q349 78 345 180 L333 246 Q313 265 305 228 L297 167 Q251 191 190 165 L185 243 Q163 264 150 237Z" fill="{color}" stroke="{INK}" stroke-width="9"/>',
+      "natural": f'<path d="M156 185 Q144 82 253 71 Q366 75 354 189 L344 257 Q326 278 306 240 L298 168 Q251 194 190 165 L184 252 Q162 275 147 243Z" fill="{color}" stroke="{INK}" stroke-width="10"/>' + ''.join(f'<circle cx="{x}" cy="{y}" r="18" fill="{color}" stroke="{INK}" stroke-width="6"/>' for x,y in [(174,105),(204,79),(238,71),(274,75),(308,89),(337,118)]),
+      "curl": f'<path d="M164 178 Q154 76 254 74 Q355 77 346 182 L333 237 Q316 254 304 222 L298 166 Q251 192 190 164 L184 230 Q164 253 150 226Z" fill="{color}" stroke="{INK}" stroke-width="9"/>' + ''.join(f'<circle cx="{x}" cy="{y}" r="18" fill="{color}" stroke="{INK}" stroke-width="6"/>' for x,y in [(178,112),(207,83),(240,72),(276,76),(311,91),(337,122)]),
+      "crop": f'<path d="M164 176 Q163 79 254 77 Q347 79 345 177 L322 156 Q255 133 187 158Z" fill="{color}" stroke="{INK}" stroke-width="9"/>',
+      "close": f'<path d="M168 175 Q166 91 254 82 Q340 88 342 174 L319 151 Q255 133 190 154Z" fill="{color}" stroke="{INK}" stroke-width="9"/>',
+      "side": f'<path d="M163 177 Q159 78 254 76 Q353 78 346 179 L331 250 Q312 267 304 229 L298 165 Q246 188 185 159Z" fill="{color}" stroke="{INK}" stroke-width="9"/>'
+    }
+    return paths[style]
+
+def face_expression(kind, state):
+    if kind == "nurse":
+        mouth = '<path d="M225 247 Q255 269 286 245" fill="none" stroke="#8E4B4A" stroke-width="7" stroke-linecap="round"/>'
+        brows = '<path d="M190 187 Q211 174 230 185 M276 185 Q296 174 316 187" fill="none" stroke="#4C302B" stroke-width="7" stroke-linecap="round"/>'
+    else:
+        expressions = {
+          "quiet": ('<path d="M220 250 Q254 254 286 249"','<path d="M190 184 Q211 178 229 185 M278 185 Q298 178 316 185"'),
+          "startled": ('<ellipse cx="254" cy="253" rx="13" ry="17"','<path d="M188 177 Q209 163 229 178 M278 178 Q300 163 320 177"'),
+          "pain": ('<path d="M215 252 Q252 225 290 252"','<path d="M188 190 L228 180 M278 180 L318 190"'),
+          "cough": ('<ellipse cx="254" cy="254" rx="15" ry="19"','<path d="M188 184 Q210 171 230 185 M278 185 Q299 171 320 184"'),
+          "subdued": ('<path d="M220 253 Q253 240 287 253"','<path d="M188 192 Q208 185 229 191 M279 191 Q300 185 319 192"'),
+          "afraid": ('<ellipse cx="254" cy="254" rx="16" ry="19"','<path d="M187 179 Q208 162 230 178 M278 178 Q301 162 321 179"'),
+          "panic": ('<ellipse cx="254" cy="253" rx="17" ry="21"','<path d="M187 180 Q209 166 229 181 M279 181 Q300 166 321 180"'),
+          "unwell": ('<path d="M216 253 Q253 239 290 253"','<path d="M189 189 Q209 181 229 188 M279 188 Q300 181 319 189"'),
+          "quiet": ('<path d="M220 250 Q254 254 286 249"','<path d="M190 184 Q211 178 229 185 M278 185 Q298 178 316 185"'),
+          "breathless": ('<ellipse cx="254" cy="253" rx="16" ry="20"','<path d="M187 179 Q209 164 230 180 M279 180 Q301 164 321 179"'),
+          "dizzy": ('<path d="M220 251 Q254 243 287 251"','<path d="M188 187 Q208 178 229 187 M279 187 Q300 178 320 187"'),
+          "wince": ('<path d="M216 251 Q252 231 289 251"','<path d="M188 190 L229 178 M279 178 L319 190"')
+        }
+        mouth,brows=expressions[kind]
+        if state=="distressed" and kind not in ("pain","cough","panic","breathless","wince","afraid"):
+            mouth='<path d="M218 253 Q253 229 289 253"'
+    return f'<g fill="none" stroke="#553A35" stroke-width="7" stroke-linecap="round">{brows}{mouth}/></g>'
+
+def make_svg(c, state):
+    nurse = c["type"]=="nurse"
+    shift = {"idle":0,"walk":1,"arrive":2,"treat":3,"distressed":1,"treated":2}[state]
+    gown = c["gown"]
+    skin = c["skin"]
+    hair = c["hair"]
+    female = c["gender"]=="f"
+    # Distinct action silhouettes are subtle and preserve identity.
+    lean = 0 if state=="idle" else (10 if state in ("walk","distressed") else -4 if state=="treat" else 0)
+    arm_pose = {
+      "idle": '<path d="M174 326 Q130 349 147 411 L170 445" /><path d="M337 326 Q382 344 369 405 L342 438"/>',
+      "walk": '<path d="M174 326 Q128 349 147 408 L182 435" /><path d="M337 326 Q387 340 369 399 L337 432"/>',
+      "arrive": '<path d="M174 326 Q133 350 155 409 L188 435" /><path d="M337 326 Q381 346 365 407 L335 438"/>',
+      "treat": '<path d="M174 326 Q124 352 143 405 L183 432" /><path d="M337 326 Q392 352 402 400 L374 429"/>',
+      "distressed": '<path d="M174 326 Q128 346 147 408 L176 440" /><path d="M337 326 Q384 347 369 405 L342 438"/>',
+      "treated": '<path d="M174 326 Q132 348 151 408 L176 438" /><path d="M337 326 Q382 346 367 404 L340 438"/>'
+    }[state]
+    if nurse:
+        arm_pose = '<path d="M174 326 Q130 348 144 405 L163 433" /><path d="M337 326 Q386 346 373 405 L348 430"/>'
+    # patient gown hem and nurse coat are separate silhouettes
+    torso = (f'<path d="M174 310 Q255 282 337 310 L365 522 Q254 555 146 522Z" fill="{gown}" stroke="{INK}" stroke-width="12"/>' if not nurse else
+             f'<path d="M174 309 Q255 282 337 309 L370 528 Q255 558 142 528Z" fill="#F5F3ED" stroke="{INK}" stroke-width="12"/><path d="M220 315 L255 349 L290 315 L312 535 L198 535Z" fill="#D7DCE0" stroke="{INK}" stroke-width="7"/><path d="M215 310 L255 352 L295 310 L281 382 L255 401 L229 382Z" fill="#C93C83" stroke="{INK}" stroke-width="7"/>')
+    neck = f'<path d="M225 277 L225 320 Q255 344 285 320 L285 277Z" fill="{skin}" stroke="{INK}" stroke-width="8"/>'
+    # face and hair are drawn in layered order for a painted, dimensional look
+    eyes = '<ellipse cx="214" cy="215" rx="13" ry="17" fill="#FFFDF8"/><ellipse cx="296" cy="215" rx="13" ry="17" fill="#FFFDF8"/>' + ('<circle cx="216" cy="216" r="7" fill="#4D8FB9"/><circle cx="298" cy="216" r="7" fill="#4D8FB9"/>' if nurse else '<circle cx="216" cy="216" r="7" fill="#443A36"/><circle cx="298" cy="216" r="7" fill="#443A36"/>')
+    cheeks = '<ellipse cx="194" cy="242" rx="15" ry="8" fill="#D97D75" opacity=".35"/><ellipse cx="316" cy="242" rx="15" ry="8" fill="#D97D75" opacity=".35"/>'
+    extras = ""
+    if c.get("detail")=="snake":
+        extras='<path d="M370 470 Q420 454 414 416 Q408 388 440 379 Q466 371 452 344" fill="none" stroke="#507B4D" stroke-width="18" stroke-linecap="round"/><path d="M447 341 L467 335 L458 355Z" fill="#507B4D" stroke="'+INK+'" stroke-width="5"/>'
+    elif c.get("detail")=="cough":
+        extras='<path d="M365 218 Q405 198 427 220 Q407 227 402 250 Q385 231 365 238Z" fill="#B6D5E3" stroke="'+INK+'" stroke-width="5"/>'
+    elif c.get("detail")=="swelling":
+        extras='<ellipse cx="176" cy="244" rx="18" ry="25" fill="#E18D8A" opacity=".38"/><ellipse cx="334" cy="244" rx="18" ry="25" fill="#E18D8A" opacity=".38"/>'
+    elif c.get("detail")=="chest":
+        extras='<path d="M235 368 Q255 350 278 368" fill="none" stroke="#3B6582" stroke-width="8" opacity=".55"/>'
+    elif c.get("detail")=="arm":
+        extras='<path d="M369 358 Q389 383 384 421" fill="none" stroke="#E2B894" stroke-width="18" stroke-linecap="round"/>'
+    if state=="treated":
+        extras += '<path d="M390 100 L402 125 L429 119 L414 142 L425 166 L400 154 L380 170 L385 143 L365 126 L391 128Z" fill="#B8F36B" stroke="'+INK+'" stroke-width="6"/>'
+    hair_shape=hair_svg(c["hair_style"],hair)
+    # leg/feet silhouettes; slight gait offsets in walk state
+    leg1=8 if state=="walk" else 0
+    leg2=-8 if state=="walk" else 0
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 512 640">
 <defs>
- <linearGradient id="coat" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".62" stop-color="#e8edf0"/><stop offset="1" stop-color="#bdcbd2"/></linearGradient>
- <linearGradient id="skin" x2=".2" y2="1"><stop stop-color="{skin}"/><stop offset="1" stop-color="#754b3e"/></linearGradient>
- <linearGradient id="cloth" x2="0" y2="1"><stop stop-color="{gown}"/><stop offset="1" stop-color="#354e68"/></linearGradient>
+ <linearGradient id="skinPaint" x1="0" y1="0" x2=".18" y2="1"><stop stop-color="{skin}"/><stop offset=".62" stop-color="{skin}"/><stop offset="1" stop-color="{SKIN_SHADOW}"/></linearGradient>
+ <linearGradient id="fabric" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#FFFFFF" stop-opacity=".22"/><stop offset=".48" stop-color="#FFFFFF" stop-opacity=".03"/><stop offset="1" stop-color="#1B344B" stop-opacity=".24"/></linearGradient>
+ <radialGradient id="faceLight" cx=".35" cy=".22" r=".9"><stop stop-color="#FFFFFF" stop-opacity=".25"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
 </defs>
-<ellipse cx="128" cy="296" rx="76" ry="12" fill="#344b5a" opacity=".18"/>
-<!-- shoes and legs -->
-<path d="M108 247 L104 {280+leg_shift} Q95 {288+leg_shift} 83 {291+leg_shift} Q79 {300+leg_shift} 109 {300+leg_shift} L126 291 L128 250Z" fill="#34404a" stroke="#26323a" stroke-width="4"/>
-<path d="M145 247 L151 {280-leg_shift} Q160 {288-leg_shift} 172 {291-leg_shift} Q176 {300-leg_shift} 146 {300-leg_shift} L130 291 L128 250Z" fill="#34404a" stroke="#26323a" stroke-width="4"/>
-<path d="M81 294 q16 -5 31 2 l-1 9 -32 0Z M145 296 q17 -8 31 0 l2 9 -33 0Z" fill="#e8e7df" stroke="#26323a" stroke-width="3"/>
-<!-- torso -->
-<path d="M91 143 Q128 126 165 143 L179 238 Q128 263 77 238Z" fill="url(#cloth)" stroke="#26323a" stroke-width="5"/>
-<path d="M105 146 L128 165 L151 146 L158 237 L98 237Z" fill="#e9f1f3" stroke="#26323a" stroke-width="3"/>
-<!-- neck and head -->
-<path d="M115 123 L115 146 Q128 158 141 146 L141 123Z" fill="url(#skin)" stroke="#26323a" stroke-width="3"/>
-<ellipse cx="128" cy="91" rx="39" ry="48" fill="url(#skin)" stroke="#26323a" stroke-width="4"/>
+<ellipse cx="256" cy="598" rx="138" ry="22" fill="#283C4B" opacity=".18"/>
+<g transform="translate({lean},0)">
+<path d="M220 505 L208 {570+leg1} Q186 {583+leg1} 164 {588+leg1} Q155 {606+leg1} 211 {606+leg1} L245 584 L254 510Z" fill="#34414A" stroke="{INK}" stroke-width="11"/>
+<path d="M286 505 L299 {570+leg2} Q321 {583+leg2} 344 {588+leg2} Q353 {606+leg2} 298 {606+leg2} L266 584 L256 510Z" fill="#34414A" stroke="{INK}" stroke-width="11"/>
+<path d="M160 589 q27 -11 52 2 l-1 18 -57 0Z M299 591 q28 -10 51 1 l4 17 -57 0Z" fill="#E6E8E5" stroke="{INK}" stroke-width="8"/>
+{torso}
+<path d="M190 343 Q177 421 186 502 M322 343 Q338 421 326 502" fill="none" stroke="#FFFFFF" stroke-width="7" opacity=".23"/>
+{neck}
+<ellipse cx="255" cy="213" rx="91" ry="111" fill="url(#skinPaint)" stroke="{INK}" stroke-width="12"/>
+<ellipse cx="255" cy="213" rx="82" ry="101" fill="url(#faceLight)"/>
 {hair_shape}
-<path d="M91 91 Q83 113 94 130 M165 91 Q174 111 163 130" fill="none" stroke="{hair}" stroke-width="9" stroke-linecap="round"/>
-<!-- face -->
-<ellipse cx="113" cy="96" rx="5" ry="7" fill="#fff"/><ellipse cx="145" cy="96" rx="5" ry="7" fill="#fff"/>
-<circle cx="114" cy="97" r="2.8" fill="#334d68"/><circle cx="145" cy="97" r="2.8" fill="#334d68"/>
-<path d="M106 84 q8 -5 15 0 M138 84 q8 -5 15 0" fill="none" stroke="#34251f" stroke-width="3" stroke-linecap="round"/>
-<path d="M127 101 l-3 12 7 1" fill="none" stroke="#74493e" stroke-width="2.5" stroke-linecap="round"/>
-<path d="M117 122 Q128 128 139 121" fill="none" stroke="#7c3e3d" stroke-width="2.5" stroke-linecap="round"/>
-{extra}
-<!-- arms and hands -->
-<g fill="none" stroke="#26323a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">{arm}{other}</g>
-<g fill="{skin}" stroke="#26323a" stroke-width="3"><circle cx="92" cy="201" r="10"/><circle cx="165" cy="194" r="10"/></g>
-<!-- fabric folds and highlights -->
-<path d="M105 169 l-9 52 M151 169 l9 52 M118 177 l-4 45" stroke="#fff" stroke-width="3" opacity=".38" fill="none"/>
+<path d="M165 211 Q153 260 177 288 M345 211 Q357 260 333 288" fill="none" stroke="{hair}" stroke-width="16" stroke-linecap="round"/>
+{eyes}
+<path d="M192 187 Q212 177 232 187 M278 187 Q298 177 318 187" fill="none" stroke="#3D2B27" stroke-width="8" stroke-linecap="round"/>
+<path d="M255 225 L247 248 Q255 255 266 248" fill="none" stroke="#8A5D4D" stroke-width="6" stroke-linecap="round"/>
+{cheeks}
+{face_expression(c["expression"],state)}
+<g fill="none" stroke="{INK}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">{arm_pose}</g>
+<g fill="url(#skinPaint)" stroke="{INK}" stroke-width="7"><ellipse cx="164" cy="439" rx="20" ry="25"/><ellipse cx="350" cy="434" rx="20" ry="25"/></g>
+<path d="M174 310 Q255 282 337 310 L365 522 Q254 555 146 522Z" fill="url(#fabric)" opacity=".8"/>
+</g>
+{extras}
 </svg>'''
-def nurse_svg(pose):
-    # Nurse is deliberately the same silhouette in every frame.
-    s = svg_character("nurse","female","#d9a17e","#75452f","#c53d82",pose,"nurse")
-    s=s.replace('<path d="M91 143', '<path d="M91 143')
-    # Clipboard and signature magenta collar; keep them in the nurse's identity across all poses.
-    return s.replace('</svg>','<path d="M77 165 L96 162 L102 205 L83 208Z" fill="#a77b51" stroke="#26323a" stroke-width="3"/><path d="M82 170 L91 168 L96 198 L87 200Z" fill="#f4eee0"/><path d="M117 145 L128 161 L139 145" fill="#c53d82" stroke="#26323a" stroke-width="2"/></svg>')
-def make_frames(kind, gender, skin, hair, gown, variant):
-    poses = ["idle","walk","arrive","treat"] if kind=="nurse" else ["idle","distressed","treated"]
+
+def render_character(c):
     frames=[]
-    for p in poses:
-        svg = nurse_svg(p) if kind=="nurse" else svg_character(kind,gender,skin,hair,gown,p,variant)
-        png = cairosvg.svg2png(bytestring=svg.encode(),output_width=W,output_height=H)
-        import io
-        frames.append(Image.open(io.BytesIO(png)).convert("RGBA"))
-    return poses,frames
+    for state in c["states"]:
+        raw=cairosvg.svg2png(bytestring=make_svg(c,state).encode(),output_width=W,output_height=H)
+        frames.append(Image.open(io.BytesIO(raw)).convert("RGBA"))
+    atlas=Image.new("RGBA",(W*len(frames),H),(0,0,0,0))
+    for i,frame in enumerate(frames):
+        atlas.alpha_composite(frame,(i*W,0))
+    folder=OUT/c["id"]
+    folder.mkdir(parents=True,exist_ok=True)
+    atlas.save(folder/"atlas.png",optimize=True)
+    meta={
+      "name":c["name"],"type":c["type"],"frameWidth":W,"frameHeight":H,
+      "artStyle":"outlined painted 2D illustration",
+      "frames":{state:{"x":i*W,"y":0,"width":W,"height":H,"durationMs":260 if state in ("idle","distressed") else 180} for i,state in enumerate(c["states"])},
+      "texture":"atlas.png"
+    }
+    (folder/"animations.json").write_text(json.dumps(meta,indent=2)+"\n")
+
 def main():
     OUT.mkdir(parents=True,exist_ok=True)
-    entries=[]
-    cast=[("nurse","Nurse","female","#d9a17e","#75452f","#c53d82","nurse")]
-    for slug,name,age,gender,skin,hair,gown,variant in PATIENTS:
-        cast.append((slug,name,gender,skin,hair,gown,variant))
-    for row in cast:
-        if row[0]=="nurse":
-            slug,name,gender,skin,hair,gown,variant=row
-            kind="nurse"
-        else:
-            slug,name,gender,skin,hair,gown,variant=row
-            kind="patient"
-        poses,frames=make_frames(kind,gender,skin,hair,gown,variant)
-        atlas=Image.new("RGBA",(W*len(frames),H),(0,0,0,0))
-        for i,frame in enumerate(frames): atlas.alpha_composite(frame,(i*W,0))
-        folder=OUT/slug
-        folder.mkdir(parents=True,exist_ok=True)
-        atlas.save(folder/"atlas.png",optimize=True)
-        meta={"name":name,"type":kind,"frameWidth":W,"frameHeight":H,"frames":{p:{"x":i*W,"y":0,"width":W,"height":H,"durationMs":260 if p in ("idle","distressed") else 180} for i,p in enumerate(poses)},"texture":"atlas.png"}
-        (folder/"animations.json").write_text(json.dumps(meta,indent=2)+"\n")
-        entries.append({"id":slug,"name":name,"type":kind,"path":f"public/assets/characters/{slug}/","atlas":"atlas.png","animations":"animations.json","states":poses})
-    (OUT/"manifest.json").write_text(json.dumps({"schemaVersion":1,"artDirection":"original outlined, softly shaded 2D cartoon","characters":entries},indent=2)+"\n")
-    # Contact sheet makes the complete cast easy to inspect without opening 13 files.
+    for c in CAST:
+        render_character(c)
+    entries=[{"id":c["id"],"name":c["name"],"type":c["type"],"path":f"public/assets/characters/{c['id']}/","atlas":"atlas.png","animations":"animations.json","states":c["states"]} for c in CAST]
+    (OUT/"manifest.json").write_text(json.dumps({"schemaVersion":2,"artDirection":"polished outlined 2D cartoon illustration with layered gradients, soft painted shading and expressive character silhouettes","characters":entries},indent=2)+"\n")
     thumbs=[]
-    for entry in entries:
-        im=Image.open(OUT/entry["id"]/"atlas.png").convert("RGBA")
-        im=im.crop((0,0,W,H)).resize((128,160))
-        thumbs.append((entry["name"],im))
-    sheet=Image.new("RGB",(4*170,4*205),(239,241,240))
+    for c in CAST:
+        im=Image.open(OUT/c["id"]/"atlas.png").convert("RGBA").crop((0,0,W,H))
+        im.thumbnail((160,200))
+        thumbs.append((c["name"],im.copy()))
+    sheet=Image.new("RGB",(4*190,4*235),(237,239,238))
     draw=ImageDraw.Draw(sheet)
     for i,(name,im) in enumerate(thumbs):
-        x=(i%4)*170+21; y=(i//4)*205+8
+        x=(i%4)*190+(190-im.width)//2
+        y=(i//4)*235+8
         sheet.paste(im,(x,y),im)
-        draw.text((x,y+164),name,fill=(35,44,50))
-    sheet.save(OUT/"contact-sheet.png",quality=92)
-    print(f"Generated {len(entries)} characters, {sum(len(e['states']) for e in entries)} animation states.")
-if __name__=="__main__": main()
+        draw.text(((i%4)*190+12,(i//4)*235+211),name,fill=(35,42,49))
+    sheet.save(OUT/"contact-sheet.png",optimize=True)
+    print(f"Generated {len(CAST)} illustrated characters and {sum(len(c['states']) for c in CAST)} designed state poses.")
+if __name__=="__main__":
+    main()
