@@ -1,0 +1,64 @@
+name: Ward 4 one-time character factory
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ward4-character-factory.yml"
+      - "tools/character_factory.py"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ward4-character-factory
+  cancel-in-progress: false
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: \${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install free local render dependencies
+        run: python -m pip install --disable-pip-version-check cairosvg pillow
+      - name: Generate original character atlases
+        run: python tools/character_factory.py
+      - name: Validate generated cast and animation data
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("public/assets/characters")
+          manifest = json.loads((root / "manifest.json").read_text())
+          assert len(manifest["characters"]) == 13, len(manifest["characters"])
+          assert len({c["id"] for c in manifest["characters"]}) == 13
+          assert (root / "contact-sheet.png").is_file()
+          for c in manifest["characters"]:
+              folder = root / c["id"]
+              assert (folder / "atlas.png").is_file()
+              data = json.loads((folder / "animations.json").read_text())
+              expected = {"idle", "walk", "arrive", "treat"} if c["type"] == "nurse" else {"idle", "distressed", "treated"}
+              assert set(data["frames"]) == expected, (c["id"], data["frames"].keys())
+              assert (folder / "atlas.png").stat().st_size > 1000
+          print("Validated 13 characters and all required animation states.")
+          PY
+      - name: Commit character assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/assets/characters
+          git commit -m "Add Ward 4 character artwork and animation atlases"
+          git push origin HEAD:main
+      - name: Remove this one-time workflow
+        if: success()
+        run: |
+          rm .github/workflows/ward4-character-factory.yml
+          git add -u .github/workflows/ward4-character-factory.yml
+          git commit -m "Remove one-time Ward 4 character factory workflow"
+          git push origin HEAD:main
