@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "artDirection": "original outlined, softly shaded 2D cartoon",
+  "characters": [
+    {
+      "id": "nurse",
+      "name": "Nurse",
+      "type": "nurse",
+      "path": "public/assets/characters/nurse/",
+      "atlas": "atlas.png",
+      "animations": "animations.json",
+      "states": [
+        "idle",
+        "walk",
+        "arrive",
+        "treat"
+      ]
+    },
+    {
+      "id": "paul",
+      "name": "Paul",
+      "type": "patient",
+      "path": "public/assets/characters/paul/",
+      "atlas": "atlas.png",
+      "animations": "animations.json",
+      "states": [
+        "idle",
+        "distressed",
+        "treated"
+      ]
+    },
+    {
+      "id": "ivan",
+      "name": "Ivan",
+      "type": "patient",
+      "path": "public/assets/characters/ivan/",
+      "atlas": "atlas.png",
+      "animations": "animations.json",
+      "states": [
+        "idle",
+        "distressed",
+        "treated"
+      ]
+    },
+    {
+      "id": "sophie",
+      "name": "Sophie",
+      "type": "patient",
+      "path": "public/assets/characters/sophie/",
+      "atlas": "atlas.png",
+      "animations": "animations.json",
+      "states": [
+        "idle",
+        "distressed",
+        "treated"
+      ]
+    },
+    {
+      "id": "derek",
+      "name": "Derek",
+      "type": "patient",
+      "path": "public/assets/characters/derek/",
+      "atlas": "atlas.png",
+      "animations": "animations.json",
+      "states": [
+        "idle",
+        "distressed",
+        "treated"
+      ]
+    },
+    {
+      "id": "ellen",
+      "name": "Ellen",
+      "type": "patient",
+      "path": "public/assets/characters/ellen/",
+      "atlas": "atlas.png",
+      "animations": "animations.json",
+      "states": [
+        "idle",
+        "distressed",
+        "treated"
+      ]
+    },
+    {
+      "id": "noah",
+      "name": "Noah",
+      "type": "patient",
+      "path": "public/assets/characters/noah/",
+      "atlas": "atlas.png",
+      "animations": "animations.json",
+      "states": [
+        "idle",
+        "distressed",
+        "treated"
+      ]
+    },
+    {
+      "id": "claire",
+      "name": "Claire",
+      "type": "patient",
+      "path": "public/assets/characters/claire/",
+      "atlas": "atlas.png",
+      "animations": "animations.json",
+      "states": [
+        "idle",
+        "distressed",
+        "treated"
+      ]
+    },
+    {
+      "id": "marcus",
+      "name": "Marcus",
+      "type": "patient",
+      "path": "public/assets/characters/marcus/",
+      "atlas": "atlas.png",
+      "animations": "animations.json",
+      "states": [
+        "idle",
+        "distressed",
+        "treated"
+      ]
+    },
+    {
+      "id": "grace",
+      "name": "Grace",
+      "type": "patient",
+      "path": "public/assets/characters/grace/",
+      "atlas": "atlas.png",
+      "animations": "animations.json",
+      "states": [
+        "idle",
+        "distressed",
+        "treated"
+      ]
+    },
+    {
+      "id": "leo",
+      "name": "Leo",
+      "type": "patient",
+      "path": "public/assets/characters/leo/",
+      "atlas": "atlas.png",
+      "animations": "animations.json",
+      "states": [
+        "idle",
+        "distressed",
+        "treated"
+      ]
+    },
+    {
+      "id": "amara",
+      "name": "Amara",
+      "type": "patient",
+      "path": "public/assets/characters/amara/",
+      "atlas": "atlas.png",
+      "animations": "animations.json",
+      "states": [
+        "idle",
+        "distressed",
+        "treated"
+      ]
+    },
+    {
+      "id": "ben",
+      "name": "Ben",
+      "type": "patient",
+      "path": "public/assets/characters/ben/",
+      "atlas": "atlas.png",
+      "animations": "animations.json",
+      "states": [
+        "idle",
+        "distressed",
+        "treated"
+      ]
+    }
+  ]
+}
