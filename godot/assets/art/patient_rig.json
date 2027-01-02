@@ -1,0 +1,362 @@
+{
+ "paul": {
+  "style": "quiet",
+  "motion": {
+   "breath": 1.5,
+   "rate": 0.36,
+   "sway": 0.5,
+   "head": 1,
+   "shake": 0.4
+  },
+  "pivots": {
+   "head": [
+    132,
+    96
+   ],
+   "armA": [
+    158,
+    100
+   ],
+   "armB": [
+    172,
+    132
+   ],
+   "prop": [
+    0,
+    0
+   ]
+  },
+  "hasArmB": true,
+  "hasProp": false
+ },
+ "ivan": {
+  "style": "panic",
+  "motion": {
+   "breath": 2,
+   "rate": 0.5,
+   "sway": 2,
+   "head": 2.6,
+   "shake": 1.2
+  },
+  "pivots": {
+   "head": [
+    138,
+    92
+   ],
+   "armA": [
+    212,
+    114
+   ],
+   "armB": [
+    0,
+    0
+   ],
+   "prop": [
+    296,
+    92
+   ]
+  },
+  "hasArmB": false,
+  "hasProp": true
+ },
+ "sophie": {
+  "style": "thrash",
+  "motion": {
+   "breath": 2.6,
+   "rate": 0.7,
+   "sway": 3.6,
+   "head": 4.5,
+   "shake": 2.4
+  },
+  "pivots": {
+   "head": [
+    126,
+    98
+   ],
+   "armA": [
+    156,
+    112
+   ],
+   "armB": [
+    188,
+    132
+   ],
+   "prop": [
+    0,
+    0
+   ]
+  },
+  "hasArmB": true,
+  "hasProp": false
+ },
+ "derek": {
+  "style": "cough",
+  "motion": {
+   "breath": 2.4,
+   "rate": 0.72,
+   "sway": 1.4,
+   "head": 2.2,
+   "shake": 1.6
+  },
+  "pivots": {
+   "head": [
+    132,
+    100
+   ],
+   "armA": [
+    160,
+    118
+   ],
+   "armB": [
+    0,
+    0
+   ],
+   "prop": [
+    0,
+    0
+   ]
+  },
+  "hasArmB": false,
+  "hasProp": false
+ },
+ "ellen": {
+  "style": "still",
+  "motion": {
+   "breath": 0.8,
+   "rate": 0.26,
+   "sway": 0.2,
+   "head": 0.5,
+   "shake": 0
+  },
+  "pivots": {
+   "head": [
+    132,
+    98
+   ],
+   "armA": [
+    156,
+    114
+   ],
+   "armB": [
+    168,
+    98
+   ],
+   "prop": [
+    0,
+    0
+   ]
+  },
+  "hasArmB": true,
+  "hasProp": false
+ },
+ "noah": {
+  "style": "wince",
+  "motion": {
+   "breath": 2.2,
+   "rate": 0.82,
+   "sway": 1.8,
+   "head": 2,
+   "shake": 2.2
+  },
+  "pivots": {
+   "head": [
+    136,
+    94
+   ],
+   "armA": [
+    158,
+    108
+   ],
+   "armB": [
+    170,
+    94
+   ],
+   "prop": [
+    0,
+    0
+   ]
+  },
+  "hasArmB": true,
+  "hasProp": false
+ },
+ "claire": {
+  "style": "gasp",
+  "motion": {
+   "breath": 3.8,
+   "rate": 1.05,
+   "sway": 2.2,
+   "head": 3,
+   "shake": 1.4
+  },
+  "pivots": {
+   "head": [
+    150,
+    84
+   ],
+   "armA": [
+    154,
+    90
+   ],
+   "armB": [
+    174,
+    116
+   ],
+   "prop": [
+    0,
+    0
+   ]
+  },
+  "hasArmB": true,
+  "hasProp": false
+ },
+ "marcus": {
+  "style": "curl",
+  "motion": {
+   "breath": 1.6,
+   "rate": 0.4,
+   "sway": 1.8,
+   "head": 1.6,
+   "shake": 0.6
+  },
+  "pivots": {
+   "head": [
+    134,
+    100
+   ],
+   "armA": [
+    160,
+    114
+   ],
+   "armB": [
+    166,
+    96
+   ],
+   "prop": [
+    0,
+    0
+   ]
+  },
+  "hasArmB": true,
+  "hasProp": false
+ },
+ "grace": {
+  "style": "still",
+  "motion": {
+   "breath": 0.9,
+   "rate": 0.28,
+   "sway": 0.3,
+   "head": 0.8,
+   "shake": 0
+  },
+  "pivots": {
+   "head": [
+    132,
+    98
+   ],
+   "armA": [
+    158,
+    106
+   ],
+   "armB": [
+    168,
+    120
+   ],
+   "prop": [
+    0,
+    0
+   ]
+  },
+  "hasArmB": true,
+  "hasProp": false
+ },
+ "leo": {
+  "style": "gasp",
+  "motion": {
+   "breath": 3.2,
+   "rate": 0.95,
+   "sway": 1.6,
+   "head": 3,
+   "shake": 1.2
+  },
+  "pivots": {
+   "head": [
+    152,
+    82
+   ],
+   "armA": [
+    156,
+    94
+   ],
+   "armB": [
+    176,
+    120
+   ],
+   "prop": [
+    0,
+    0
+   ]
+  },
+  "hasArmB": true,
+  "hasProp": false
+ },
+ "amara": {
+  "style": "quiet",
+  "motion": {
+   "breath": 1.8,
+   "rate": 0.34,
+   "sway": 1.4,
+   "head": 3,
+   "shake": 0.4
+  },
+  "pivots": {
+   "head": [
+    128,
+    104
+   ],
+   "armA": [
+    164,
+    114
+   ],
+   "armB": [
+    174,
+    128
+   ],
+   "prop": [
+    0,
+    0
+   ]
+  },
+  "hasArmB": true,
+  "hasProp": false
+ },
+ "ben": {
+  "style": "wince",
+  "motion": {
+   "breath": 1.8,
+   "rate": 0.46,
+   "sway": 1.4,
+   "head": 2.2,
+   "shake": 1
+  },
+  "pivots": {
+   "head": [
+    132,
+    98
+   ],
+   "armA": [
+    158,
+    112
+   ],
+   "armB": [
+    184,
+    94
+   ],
+   "prop": [
+    0,
+    0
+   ]
+  },
+  "hasArmB": true,
+  "hasProp": false
+ }
+}

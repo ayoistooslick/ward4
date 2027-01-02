@@ -6,3 +6,17 @@ dist/
 # Local QA screenshots and raw (pre-processing) art generations
 tools/qa/
 tools/gen/raw/
+
+# Godot editor/import cache and build output (rebuild with the Godot commands in README)
+godot/.godot/
+godot/build/
+
+# Local release archives
+release/
+
+# Browser QA captures; curated shots are kept in qa/screens/ and art sheets in qa/preview_*.png
+qa/*.png
+!qa/preview_*.png
+
+# Godot import sidecars for SVG sources
+godot/art_src/*.import

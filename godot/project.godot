@@ -1,0 +1,40 @@
+; Ward 4 — Godot 4.3 project
+config_version=5
+
+[application]
+
+config/name="Ward 4"
+config/description="One nurse, four beds, three shifts. A hand-illustrated 2D ward game."
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.173, 0.125, 0.212, 1)
+boot_splash/show_image=false
+
+[autoload]
+
+Save="*res://scripts/autoload/save_system.gd"
+Sound="*res://scripts/autoload/sound.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/resizable=true
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/stretch/scale_mode="fractional"
+window/handheld/orientation=0
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=1
+environment/defaults/default_clear_color=Color(0.173, 0.125, 0.212, 1)
+anti_aliasing/quality/msaa_2d=0
