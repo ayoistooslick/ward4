@@ -178,7 +178,7 @@ npx vite build --outDir dist/legacy --emptyOutDir      # legacy Phaser fallback 
 mkdir -p dist && cp -r godot/build/web/. dist/          # Godot web export → dist/
 ```
 
-`dist/` and `godot/build/` are git-ignored; the exported Linux binary and zipped web build are also placed in `release/` locally (`ward4-linux-x86_64.zip`, `ward4-web.zip`).
+`dist/` and `godot/build/` are git-ignored. The two downloadable builds are committed under [`release/`](./release): `ward4-web.zip` (unzip and serve as a static site) and `ward4-linux-x86_64.zip` (unzip and run `./ward4.x86_64`).
 
 ### Art pipeline
 
@@ -207,7 +207,7 @@ Not verified, and reported as such:
 
 - The native Linux binary was not launched in a windowed session (the sandbox has no display); it was exported successfully only.
 - Audio was not listened to by ear in this environment. The Sound settings, buses and file loading were exercised in the browser; the mp3 files are the project's original tracks from `public/audio/`.
-- A GitHub release with downloadable builds was not published: no GitHub CLI or token is available in this environment. The built artifacts are in `release/` and `godot/build/`, ready to attach to a release.
+- The GitHub release [`v1.0.0-godot`](https://github.com/ayoistooslick/ward4/releases/tag/v1.0.0-godot) is published. Release-page asset upload is not available through the connected GitHub tool, so the two build archives are committed in [`release/`](./release) and linked from the release notes instead of being attached as release assets.
 
 ## Legacy Phaser version (reference and fallback)
 

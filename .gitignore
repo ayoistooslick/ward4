@@ -11,8 +11,6 @@ tools/gen/raw/
 godot/.godot/
 godot/build/
 
-# Local release archives
-release/
 
 # Browser QA captures; curated shots are kept in qa/screens/ and art sheets in qa/preview_*.png
 qa/*.png
