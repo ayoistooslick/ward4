@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#17233f" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>Ward 4 — One nurse. Four patients. Three shifts.</title>
+  </head>
+  <body>
+    <div id="fit">
+      <div id="stage">
+        <div id="game" aria-hidden="true"></div>
+        <div id="ui">
+          <!-- Head-up display -->
+          <header id="hud" class="hidden">
+            <div class="hud-pill hud-round"><span class="hud-dot"></span><span id="hud-round">Shift 1 of 3</span></div>
+            <div id="clock-pill" class="hud-clock" aria-label="Time left in shift">
+              <span class="clock-label">Time left</span>
+              <span id="clock">0:59</span>
+            </div>
+            <div class="hud-right">
+              <button id="btn-hud-sound" class="btn btn-ghost btn-small" type="button">Sound</button>
+              <button id="btn-pause" class="btn btn-ghost btn-small" type="button">Pause</button>
+            </div>
+          </header>
+          <div id="hint" class="hidden">Select a patient or bed. The nurse walks over and treats them.</div>
+          <div id="toast" class="hidden" role="alert" aria-live="assertive"></div>
+
+          <!-- Title screen -->
+          <section id="screen-title" class="overlay title-screen" aria-label="Ward 4 title screen">
+            <div class="title-copy">
+              <p class="title-kicker">A WARD IN YOUR HANDS</p>
+              <h1 class="title-logo"><span>Ward</span><span class="logo-4">4</span></h1>
+              <p class="title-sub">One nurse. Four patients. Three shifts.<br />Decide who needs you first.</p>
+              <div class="title-actions">
+                <button id="btn-start" class="btn btn-primary btn-big" type="button">Start Shift</button>
+                <button id="btn-controls" class="btn btn-soft" type="button">Controls</button>
+                <button id="btn-sound" class="btn btn-soft" type="button">Sound</button>
+              </div>
+              <p class="title-note">A shift clears only when all four patients are treated and nobody dies.</p>
+            </div>
+            <img id="title-nurse" class="title-nurse" alt="Nurse holding a clipboard" />
+          </section>
+
+          <!-- Pre-shift patient form -->
+          <aside id="screen-preshift" class="overlay preshift hidden" aria-label="Patient form">
+            <div class="form-card">
+              <p class="form-kicker" id="form-round">SHIFT 1 OF 3</p>
+              <h2 class="form-title">Patient form</h2>
+              <p class="form-note">This is all you know before the clock starts.</p>
+              <div id="form-list" class="form-list"></div>
+              <button id="btn-begin" class="btn btn-primary btn-big btn-block" type="button">Start Shift</button>
+              <p class="form-foot">The 59-second clock starts when you press Start Shift.</p>
+            </div>
+          </aside>
+
+          <!-- Pause -->
+          <div id="modal-pause" class="overlay modal hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+            <div class="modal-card">
+              <p id="pause-kicker" class="modal-kicker"></p>
+              <h2 id="pause-title">Paused</h2>
+              <p id="pause-text" class="modal-text">The clock and everyone in the ward are frozen.</p>
+              <div class="modal-actions">
+                <button id="btn-resume" class="btn btn-primary btn-big" type="button">Resume</button>
+                <button id="btn-pause-sound" class="btn btn-soft" type="button">Sound settings</button>
+                <button id="btn-restart-run" class="btn btn-soft" type="button">Restart run</button>
+                <button id="btn-pause-title" class="btn btn-danger-soft" type="button">Return to title</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Shift result -->
+          <div id="modal-result" class="overlay modal hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+            <div class="modal-card result-card">
+              <div id="result-badge" class="result-badge" aria-hidden="true"></div>
+              <p id="result-kicker" class="modal-kicker"></p>
+              <h2 id="result-title">Shift Cleared</h2>
+              <p id="result-text" class="modal-text"></p>
+              <ul id="result-messages" class="result-messages"></ul>
+              <div class="modal-actions">
+                <button id="btn-result-continue" class="btn btn-primary btn-big" type="button">Continue</button>
+                <button id="btn-result-retry" class="btn btn-primary btn-big" type="button">Retry</button>
+                <button id="btn-result-title" class="btn btn-soft" type="button">Title screen</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ending -->
+          <div id="modal-ending" class="overlay modal ending hidden" role="dialog" aria-modal="true" aria-labelledby="ending-title">
+            <div class="modal-card ending-card">
+              <p class="modal-kicker">ALL THREE SHIFTS CLEARED</p>
+              <h2 id="ending-title">Ward 4 was cleared with nobody lost.</h2>
+              <p class="modal-text">Twelve patients came in. Twelve went home. You made the right calls when it mattered.</p>
+              <div class="modal-actions">
+                <button id="btn-play-again" class="btn btn-primary btn-big" type="button">Play again</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controls -->
+          <div id="modal-controls" class="overlay modal hidden" role="dialog" aria-modal="true" aria-labelledby="controls-title">
+            <div class="modal-card">
+              <h2 id="controls-title">Controls</h2>
+              <ul class="controls-list">
+                <li><strong>Mouse / touch</strong><span>Click or tap a patient or their bed to send the nurse. One patient at a time.</span></li>
+                <li><strong>Keyboard</strong><span>Tab or A, B, C, D (or 1–4) chooses a bed. Enter or Space selects it.</span></li>
+                <li><strong>Pause</strong><span>Esc opens or closes the pause menu.</span></li>
+                <li><strong>Treating</strong><span>Treatment takes 8 seconds and cannot be cancelled. The clock keeps running while the nurse walks.</span></li>
+              </ul>
+              <div class="modal-actions">
+                <button id="btn-controls-close" class="btn btn-primary" type="button">Close</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sound settings -->
+          <div id="modal-sound" class="overlay modal hidden" role="dialog" aria-modal="true" aria-labelledby="sound-title">
+            <div class="modal-card">
+              <h2 id="sound-title">Sound settings</h2>
+              <label class="slider-row">
+                <span>Music &amp; ambience</span>
+                <input id="vol-music" type="range" min="0" max="100" step="1" />
+                <output id="vol-music-out" for="vol-music">50%</output>
+              </label>
+              <label class="slider-row">
+                <span>Sound effects</span>
+                <input id="vol-sfx" type="range" min="0" max="100" step="1" />
+                <output id="vol-sfx-out" for="vol-sfx">80%</output>
+              </label>
+              <label class="check-row"><input id="chk-mute" type="checkbox" /><span>Mute all sound</span></label>
+              <p class="modal-text small">Every important sound also has a text or visual cue.</p>
+              <div class="modal-actions">
+                <button id="btn-sound-close" class="btn btn-primary" type="button">Done</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Confirm -->
+          <div id="modal-confirm" class="overlay modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+            <div class="modal-card">
+              <h2 id="confirm-title">Return to title?</h2>
+              <p id="confirm-text" class="modal-text"></p>
+              <div class="modal-actions">
+                <button id="btn-confirm-yes" class="btn btn-danger-soft" type="button">Yes, return to title</button>
+                <button id="btn-confirm-no" class="btn btn-primary" type="button">Cancel</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Restore error -->
+          <div id="modal-restore" class="overlay modal hidden" role="dialog" aria-modal="true" aria-labelledby="restore-title">
+            <div class="modal-card">
+              <h2 id="restore-title">Previous session could not be restored</h2>
+              <p id="restore-text" class="modal-text"></p>
+              <div class="modal-actions">
+                <button id="btn-restore-new" class="btn btn-primary" type="button">Start a new run</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Storage warning -->
+          <div id="modal-storage" class="overlay modal hidden" role="dialog" aria-modal="true" aria-labelledby="storage-title">
+            <div class="modal-card">
+              <h2 id="storage-title">Autosave is unavailable</h2>
+              <p class="modal-text">Your browser is blocking local storage on this page, so the run cannot be saved. If the page closes, progress will be lost.</p>
+              <div class="modal-actions">
+                <button id="btn-storage-ok" class="btn btn-primary" type="button">Start anyway</button>
+                <button id="btn-storage-cancel" class="btn btn-soft" type="button">Cancel</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Connectivity blocking overlay -->
+          <div id="offline-overlay" class="overlay blocking hidden" role="alertdialog" aria-modal="true" aria-labelledby="offline-title">
+            <div class="blocking-card">
+              <div class="offline-icon" aria-hidden="true">!</div>
+              <h2 id="offline-title">No internet connection</h2>
+              <p id="offline-text">The game is paused. Gameplay cannot continue while you are offline.</p>
+              <p class="offline-status"><span class="spinner" aria-hidden="true"></span><span id="offline-status-text">Waiting for the connection to return…</span></p>
+            </div>
+          </div>
+
+          <!-- Portrait blocker -->
+          <div id="rotate-overlay" class="overlay blocking" role="alertdialog" aria-modal="true" aria-label="Rotate your device">
+            <div class="blocking-card">
+              <div class="rotate-icon" aria-hidden="true"></div>
+              <h2>Rotate your phone</h2>
+              <p>Ward 4 is played in landscape. Turn your device sideways to continue.</p>
+            </div>
+          </div>
+
+          <div id="boot-msg" class="boot-msg">Preparing Ward 4…</div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
