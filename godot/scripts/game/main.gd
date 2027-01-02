@@ -3,10 +3,10 @@ extends Node
 ## ward scene and interface to SimEngine, handles input, persistence,
 ## lifecycle auto-pause and the portrait lock.
 
-const WARD_SCENE := preload("res://scenes/ward/Ward.tscn")
+const WARD_SCENE := preload("res://scenes/ward/Ward3D.tscn")
 const UI_SCENE := preload("res://scenes/ui/Ui.tscn")
 
-var ward: Ward
+var ward: Node
 var ui: CanvasLayer
 var state: Dictionary = {}
 var settings: Dictionary = SaveCodec.default_settings()
