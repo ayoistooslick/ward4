@@ -1,5 +1,12 @@
 /**
- * Original synthesised audio (Web Audio API). No third-party sounds or licences.
+ * Ward 4 audio engine.
+ *
+ * Plays the original audio set in /audio: a gentle guitar/piano/marimba loop,
+ * a separate soft ward ambience loop, and understated interaction sounds.
+ * All files are rendered from scratch by tools/gen/make_audio.mjs.
+ *
+ * The music and ambience are decoded once and looped with the Web Audio API,
+ * so the soundtrack never restarts when the screen, shift or round changes.
  * Audio never carries essential information by itself; every cue has a visual
  * and text equivalent.
  */
@@ -18,17 +25,52 @@ export type SfxName =
   | 'pause'
   | 'resume';
 
+const SFX_NAMES: SfxName[] = [
+  'ui',
+  'select',
+  'walk',
+  'treatStart',
+  'treatDone',
+  'death',
+  'shiftClear',
+  'shiftLoss',
+  'pause',
+  'resume',
+];
+
+/** Exact loop lengths in seconds (the MP3 encoder padding is trimmed by loopEnd). */
+const LOOP_SECONDS = { music: 72, ambient: 16 } as const;
+
+export type AudioDebug = {
+  unlocked: boolean;
+  loaded: boolean;
+  musicPlaying: boolean;
+  ambientPlaying: boolean;
+  loadedFiles: string[];
+  musicVolume: number;
+  sfxVolume: number;
+  muted: boolean;
+};
+
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private musicGain: GainNode | null = null;
+  private ambientGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
-  private ambientNodes: AudioNode[] = [];
-  private ambientStarted = false;
+  private buffers = new Map<string, AudioBuffer>();
+  private loadStarted = false;
+  private loaded = false;
+  private musicSource: AudioBufferSourceNode | null = null;
+  private ambientSource: AudioBufferSourceNode | null = null;
   private settings: AudioSettings;
+  private readonly base: string;
+  private walkSource: AudioBufferSourceNode | null = null;
 
   constructor(settings: AudioSettings) {
     this.settings = { ...settings };
+    const base = import.meta.env.BASE_URL || './';
+    this.base = base.endsWith('/') ? base : `${base}/`;
   }
 
   get supported(): boolean {
@@ -51,10 +93,12 @@ export class AudioEngine {
         this.master.connect(this.ctx.destination);
         this.musicGain = this.ctx.createGain();
         this.musicGain.connect(this.master);
+        this.ambientGain = this.ctx.createGain();
+        this.ambientGain.connect(this.master);
         this.sfxGain = this.ctx.createGain();
         this.sfxGain.connect(this.master);
         this.applyGains();
-        this.startAmbient();
+        void this.loadAll();
       }
       if (this.ctx.state === 'suspended') void this.ctx.resume();
     } catch {
@@ -62,6 +106,7 @@ export class AudioEngine {
     }
   }
 
+  /** Pause the whole audio context (used when the page is hidden). */
   suspendContext(): void {
     if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend();
   }
@@ -71,154 +116,99 @@ export class AudioEngine {
   }
 
   private applyGains(): void {
-    if (!this.ctx || !this.master || !this.musicGain || !this.sfxGain) return;
+    if (!this.ctx || !this.master || !this.musicGain || !this.ambientGain || !this.sfxGain) return;
     const t = this.ctx.currentTime;
     const mute = this.settings.muted ? 0 : 1;
     this.master.gain.setTargetAtTime(mute, t, 0.03);
-    this.musicGain.gain.setTargetAtTime(this.settings.musicVolume * 0.5, t, 0.05);
-    this.sfxGain.gain.setTargetAtTime(this.settings.sfxVolume * 0.8, t, 0.02);
+    this.musicGain.gain.setTargetAtTime(this.settings.musicVolume * 0.62, t, 0.05);
+    this.ambientGain.gain.setTargetAtTime(this.settings.musicVolume * 0.36, t, 0.05);
+    this.sfxGain.gain.setTargetAtTime(this.settings.sfxVolume * 0.85, t, 0.02);
   }
 
-  /** Soft ward ambience: low hum + filtered air noise + quiet monitor beeps. */
-  private startAmbient(): void {
-    if (!this.ctx || this.ambientStarted || !this.musicGain) return;
-    this.ambientStarted = true;
+  private async loadAll(): Promise<void> {
+    if (this.loadStarted) return;
+    this.loadStarted = true;
+    const names = ['music', 'ambient', ...SFX_NAMES];
     const ctx = this.ctx;
+    if (!ctx) return;
+    await Promise.all(
+      names.map(async (name) => {
+        try {
+          const res = await fetch(`${this.base}audio/${name}.mp3`);
+          if (!res.ok) return;
+          const data = await res.arrayBuffer();
+          const buffer = await ctx.decodeAudioData(data);
+          this.buffers.set(name, buffer);
+        } catch {
+          /* A missing file only silences that cue. Every cue has a visual equivalent. */
+        }
+      }),
+    );
+    this.loaded = true;
+    if (this.ctx === ctx) this.startLoops();
+  }
 
-    // Airy room noise.
-    const buffer = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < data.length; i++) {
-      const white = Math.random() * 2 - 1;
-      last = last * 0.97 + white * 0.03;
-      data[i] = last * 3.2;
+  /** Start the music and ambience loops once. They keep playing across screens and pauses. */
+  private startLoops(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicGain || !this.ambientGain) return;
+    const music = this.buffers.get('music');
+    if (music && !this.musicSource) {
+      const src = ctx.createBufferSource();
+      src.buffer = music;
+      src.loop = true;
+      src.loopStart = 0;
+      src.loopEnd = Math.min(LOOP_SECONDS.music, music.duration);
+      src.connect(this.musicGain);
+      src.start(0);
+      this.musicSource = src;
     }
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
-    noise.loop = true;
-    const noiseFilter = ctx.createBiquadFilter();
-    noiseFilter.type = 'lowpass';
-    noiseFilter.frequency.value = 420;
-    const noiseGain = ctx.createGain();
-    noiseGain.gain.value = 0.12;
-    noise.connect(noiseFilter).connect(noiseGain).connect(this.musicGain);
-    noise.start();
-    this.ambientNodes.push(noise);
-
-    // Warm electrical hum with a slow swell.
-    const hum = ctx.createOscillator();
-    hum.type = 'sine';
-    hum.frequency.value = 58;
-    const humGain = ctx.createGain();
-    humGain.gain.value = 0.035;
-    const lfo = ctx.createOscillator();
-    lfo.frequency.value = 0.11;
-    const lfoGain = ctx.createGain();
-    lfoGain.gain.value = 0.018;
-    lfo.connect(lfoGain).connect(humGain.gain);
-    hum.connect(humGain).connect(this.musicGain);
-    hum.start();
-    lfo.start();
-    this.ambientNodes.push(hum, lfo);
-
-    // Distant monitor beep, gentle and sparse.
-    const scheduleBeep = () => {
-      if (!this.ctx || this.ctx.state !== 'running') return;
-      this.tone(880, 0.05, 0.04, 'sine', this.musicGain!, 0.01);
-      window.setTimeout(scheduleBeep, 2600 + Math.random() * 1400);
-    };
-    window.setTimeout(scheduleBeep, 1800);
-  }
-
-  private tone(
-    freq: number,
-    duration: number,
-    peak: number,
-    type: OscillatorType = 'sine',
-    dest?: AudioNode | null,
-    attack = 0.008,
-    slideTo?: number,
-    delay = 0,
-  ): void {
-    if (!this.ctx) return;
-    const ctx = this.ctx;
-    const out = dest ?? this.sfxGain;
-    if (!out) return;
-    const t0 = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t0);
-    if (slideTo !== undefined) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + duration);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-    osc.connect(g).connect(out);
-    osc.start(t0);
-    osc.stop(t0 + duration + 0.03);
-  }
-
-  private noiseBurst(duration: number, peak: number, freq: number, delay = 0, dest?: AudioNode | null): void {
-    if (!this.ctx) return;
-    const ctx = this.ctx;
-    const out = dest ?? this.sfxGain;
-    if (!out) return;
-    const t0 = ctx.currentTime + delay;
-    const len = Math.max(1, Math.floor(ctx.sampleRate * duration));
-    const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = freq;
-    filter.Q.value = 0.9;
-    const g = ctx.createGain();
-    g.gain.value = peak;
-    src.connect(filter).connect(g).connect(out);
-    src.start(t0);
+    const ambient = this.buffers.get('ambient');
+    if (ambient && !this.ambientSource) {
+      const src = ctx.createBufferSource();
+      src.buffer = ambient;
+      src.loop = true;
+      src.loopStart = 0;
+      src.loopEnd = Math.min(LOOP_SECONDS.ambient, ambient.duration);
+      src.connect(this.ambientGain);
+      const offset = 0.6;
+      src.start(0, offset);
+      this.ambientSource = src;
+    }
   }
 
   play(name: SfxName): void {
-    if (!this.ctx || this.ctx.state !== 'running') return;
-    switch (name) {
-      case 'ui':
-        this.tone(620, 0.07, 0.12, 'sine', null, 0.006, 760);
-        break;
-      case 'select':
-        this.tone(520, 0.09, 0.16, 'triangle', null, 0.006);
-        this.tone(780, 0.12, 0.14, 'triangle', null, 0.006, undefined, 0.08);
-        break;
-      case 'walk':
-        // Soft shoe tap, kept quiet to avoid repetition.
-        this.noiseBurst(0.05, 0.05, 900);
-        break;
-      case 'treatStart':
-        this.tone(392, 0.16, 0.13, 'sine', null, 0.02);
-        this.noiseBurst(0.25, 0.05, 2400);
-        break;
-      case 'treatDone':
-        this.tone(660, 0.14, 0.2, 'triangle', null, 0.008);
-        this.tone(880, 0.2, 0.18, 'triangle', null, 0.008, undefined, 0.1);
-        break;
-      case 'death':
-        this.tone(330, 0.42, 0.3, 'sawtooth', null, 0.01, 196);
-        this.tone(196, 0.7, 0.24, 'triangle', null, 0.02, 130, 0.28);
-        break;
-      case 'shiftClear':
-        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.26, 0.2, 'triangle', null, 0.01, undefined, i * 0.11));
-        break;
-      case 'shiftLoss':
-        [440, 392, 311.13, 261.63].forEach((f, i) => this.tone(f, 0.34, 0.2, 'sine', null, 0.015, undefined, i * 0.14));
-        break;
-      case 'pause':
-        this.tone(440, 0.12, 0.14, 'sine', null, 0.01, 330);
-        break;
-      case 'resume':
-        this.tone(392, 0.12, 0.14, 'sine', null, 0.01, 520);
-        break;
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.sfxGain) return;
+    const buffer = this.buffers.get(name);
+    if (!buffer) return;
+    // Footsteps are frequent: use one voice so rapid steps do not stack loudly.
+    if (name === 'walk') {
+      if (this.walkSource) {
+        try {
+          this.walkSource.stop();
+        } catch {
+          /* already stopped */
+        }
+      }
     }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(this.sfxGain);
+    if (name === 'walk') this.walkSource = src;
+    src.start(0);
+  }
+
+  getDebug(): AudioDebug {
+    return {
+      unlocked: Boolean(this.ctx),
+      loaded: this.loaded,
+      musicPlaying: Boolean(this.musicSource && this.musicSource.buffer && this.ctx?.state === 'running'),
+      ambientPlaying: Boolean(this.ambientSource && this.ambientSource.buffer && this.ctx?.state === 'running'),
+      loadedFiles: [...this.buffers.keys()],
+      musicVolume: this.settings.musicVolume,
+      sfxVolume: this.settings.sfxVolume,
+      muted: this.settings.muted,
+    };
   }
 }

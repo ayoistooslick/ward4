@@ -101,6 +101,7 @@ export class Controller {
       ready: () => this.ready,
       getState: () => JSON.parse(JSON.stringify(this.state)) as GameState,
       getScene: () => this.scene?.getSceneDebug() ?? null,
+      getAudio: () => this.audio.getDebug(),
       getUi: () => ({
         modal: this.ui.modalName,
         offline: this.offline,
@@ -407,7 +408,6 @@ export class Controller {
     if (this.state.phase !== 'active' || this.state.paused || this.offline) return;
     setPaused(this.state, true);
     this.audio.play('pause');
-    this.audio.suspendContext();
     this.focusBed = null;
     this.saveNow();
     this.ui.openModal('pause');
@@ -602,9 +602,11 @@ export class Controller {
   private onVisibility = (): void => {
     if (document.hidden) {
       this.visible = false;
+      this.audio.suspendContext();
       this.autoPause();
     } else {
       this.visible = true;
+      this.audio.resumeContext();
     }
   };
 

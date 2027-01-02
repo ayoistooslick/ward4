@@ -59,6 +59,28 @@ describe('static runtime files', () => {
     expect(JSON.parse(fs.readFileSync(file, 'utf8')).ok).toBe(true);
   });
 
+  it('ships the original audio set (music, ambience and effects)', () => {
+    const names = [
+      'music',
+      'ambient',
+      'ui',
+      'select',
+      'walk',
+      'treatStart',
+      'treatDone',
+      'shiftClear',
+      'shiftLoss',
+      'death',
+      'pause',
+      'resume',
+    ];
+    for (const name of names) {
+      const file = path.resolve('public/audio', `${name}.mp3`);
+      expect(fs.existsSync(file), `missing ${file}`).toBe(true);
+      expect(fs.statSync(file).size, `${name} size`).toBeGreaterThan(2000);
+    }
+  });
+
   it('does not load external runtime resources in index.html', () => {
     const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
     const urls = html.match(/(?:src|href)=["']https?:\/\/[^"']+/g) ?? [];
