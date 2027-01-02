@@ -446,3 +446,38 @@ The original uploaded source ended partway through Round 2's Claire entry. The m
 - PWA support is deferred to a later phase.
 
 Browser platforms do not expose identical lifecycle events, so screen-lock/minimisation detection must use the best available combination of visibility, focus, and page-lifecycle events. The save system remains the safety net and must always restore paused.
+---
+
+# Appendix: Implementation Record (post-lock)
+
+This appendix records how the locked scope above was built and verified. It does not change any rule above.
+
+## Runtime and architecture
+- Phaser 4.3.0 scene (`src/game/ward/WardScene.ts`) draws the ward background, the four patients and the nurse; a DOM UI layer (`index.html`, `src/style.css`, `src/game/ui/Ui.ts`) draws every screen, HUD, modal and overlay on a fixed 1280 × 720 stage scaled as one unit.
+- One controller (`src/game/controller.ts`) owns flow, input, lifecycle events, persistence, connectivity and audio. The Phaser scene calls `controller.frame(delta)` every frame.
+- `src/game/sim/engine.ts` is the authoritative simulation: pure, deterministic, serialisable; fixed 0.02 s sub-steps; arrival, deadline and treatment-completion events resolve at their exact instant so timing is identical at 20/30/60/144 fps. One shared clock; pre-shift and pause freeze it; treatment starts only on arrival; walking costs shift time; no cancel; no input queue; dead beds stay locked; shift continues after a death; the 4th treatment instantly ends a clear.
+
+## Ward geometry, navigation and measured balance
+- Geometry and corridor graph are shared by simulation and renderer in `src/game/ward/layout.ts`: nurse home (1000, 215); stands A (475, 350), B (475, 628), C (740, 392), D (740, 684); walking speed 340 px/s.
+- Every corridor edge is tested to stay clear of all four bed rectangles.
+- Measured first-shift balance with the intended order A → B → C → D: treatments start at ≈ 2.15 s, 10.97 s, 20.45 s and 30.78 s; the shift clears at ≈ 38.78 s with ≈ 20 s left. A → B → D → C also clears (≈ 39.6 s). Every wrong first choice loses the 10-second patient: choosing C first makes A arrival 10.17 s; choosing B or D first means A is already dead at 10.0 s. All covered by unit tests. Rounds 2 and 3 reuse the same geometry with the locked escalation tables in `src/game/data/cast.ts`.
+
+## Art and animation
+- Production art is 13 character illustrations (nurse + 12 unique patients) and one ward background, generated from the project's own prompt files in `tools/gen/prompts/` and processed by `tools/gen/process_art.mjs` (background keying, shadow cleanup, trim, high-quality resize to 2× game resolution → `public/assets/art/`). Raw generations are not committed; the processed PNGs are. No assets from Heart's Medicine: Doctor's Oath or any other game are used.
+- Animation is an actor state machine on the illustrations with procedural motion, overlays and effects (`src/game/ward/actors.ts`): all 14 nurse states and 10 patient states from the scope exist as named states/animations (walk variants with stride bob, lean, flip and settle; exam → treat lean with check glints; one-shot thumbs-up, concerned and happy reactions; idle clipboard/look-around; patient breathing, sway, tremor, style effects for all eight listed behaviours, react-to-nurse, treatment progress, recovery/treated badge, thumbs-up and return to rest). Walking and treating always override one-shot reactions.
+- Limitation: characters are layered illustrations animated by transforms, overlays and effects, not frame-by-frame redrawn pose sequences or cutout rigs. Bodies stay in their illustrated pose (patients always lying in bed; nurse standing); reactions do not redraw limbs. Blink: the nurse has a `blink` state plus a periodic automatic blink that draws skin-toned eyelid overlays from her eye boxes in `src/game/data/artMeta.ts`. Patients blink with a small brow-twitch (no eyelid overlay), because their generated illustrations cannot be reliably fitted with per-eye boxes; patients illustrated with closed or squeezed-shut eyes are treated as already blinking.
+
+## Save, lifecycle and connectivity
+- Save key `ward4.save.v1`, envelope `{schema: 1, savedAt, state}`; saved on Start, selection, treatment start/completion, death, pause/resume, result, Continue, Retry, return to title, plus a 250 ms checkpoint while an active shift runs. Title clears the save.
+- Restore forces `paused: true` for active and pre-shift saves and shows the "SESSION RESTORED" Resume dialog; result and ending restore as they were. Invalid, old-version or corrupt saves are rejected whole and explained; unavailable storage warns before the first shift.
+- visibilitychange (hidden), blur, pagehide and beforeunload auto-pause and save; returning never auto-resumes.
+- Offline gate: `offline` event or failed same-origin check (`./connectivity.json`, every 8 s) pauses, saves and shows the blocking overlay; reconnect hides it only after a successful check and keeps the game paused behind a "CONNECTION RESTORED" Resume dialog.
+
+## Audio
+- All sounds are original Web Audio synthesis in `src/game/audio/AudioEngine.ts` (ambience: airy ward noise, low hum, sparse monitor beeps; SFX: ui, select, walk tap, treatment start, treatment complete, death alert, shift clear, shift loss, pause, resume). Music and SFX volumes plus mute persist in `ward4.audio.v1`. No external audio files.
+
+## Verification
+- Automated: `tests/engine.test.ts` (28 tests), `tests/persistence.test.ts` (11 tests), `tests/assets.test.ts` (9 tests) — 48 tests, all passing via `npm test`; `npm run typecheck`; `npm run build` (static `dist/` containing index.html, connectivity.json and all 14 PNGs).
+- CI: `.github/workflows/ci.yml` runs `npm ci`, typecheck, tests, build and an asset-presence check on push/PR to `main`.
+- Browser checks (real Chromium against the running build): title; pre-shift form with frozen clock and all four illustrated patients; real mouse clicks on bed rectangles; keyboard A/B/C/D selection; walk → arrive → treat → treated badge; full 3-round clear through to the ending; wrong-order death message and loss result copy; Retry and Continue; pause via Esc/button and Resume; full-shift restore after reload (paused, SESSION RESTORED, walk resumes); offline overlay blocking input, freezing the clock, reconnecting to a paused CONNECTION RESTORED dialog; portrait rotate blocking; landscape mobile scaling.
+- Not covered: GitHub Actions execution was not observed from this environment; the workflow file has not been run by CI here.
