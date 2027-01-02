@@ -13,6 +13,7 @@ var camera: Camera2D
 var env: Node2D
 var beds_root: Node2D
 var beds: Dictionary = {}
+var voices: WardVoices
 var nurse: NurseRig
 var curtains: Sprite2D
 var light: Sprite2D
@@ -33,6 +34,9 @@ var _is_paused_by_mode := false
 func _ready() -> void:
 	_build_environment()
 	_build_beds()
+	voices = WardVoices.new()
+	voices.name = "PatientVoices"
+	add_child(voices)
 	nurse = NURSE_SCENE.instantiate()
 	nurse.name = "Nurse"
 	nurse.z_index = 40
@@ -165,6 +169,8 @@ func _focus_camera(pos: Vector2, zoom_v: float, instant: bool) -> void:
 func set_frozen(freeze: bool) -> void:
 	frozen = freeze
 	process_mode = Node.PROCESS_MODE_DISABLED if freeze else Node.PROCESS_MODE_INHERIT
+	if voices != null:
+		voices.set_paused(freeze)
 
 
 func _process(delta: float) -> void:
@@ -210,6 +216,8 @@ func bind_shift(shift: Dictionary, p_reduced_motion: bool = false) -> void:
 			_:
 				slot.rig.play_idle()
 				slot.selected = bool(p["selected"])
+	if voices != null:
+		voices.bind(shift["patients"])
 	var nurse_state: Dictionary = shift["nurse"]
 	_last_nurse_pos = Vector2(float(nurse_state["x"]), float(nurse_state["y"]))
 	nurse.position = _last_nurse_pos
@@ -292,6 +300,11 @@ func handle_event(e: Dictionary, state: Dictionary) -> void:
 		"select":
 			for bed_id in beds:
 				beds[bed_id].set_selected(bed_id == e["bed"])
+				if bed_id == e["bed"]:
+					var sel_slot: BedSlot = beds[bed_id]
+					if not sel_slot.dead and not sel_slot.treated:
+						sel_slot.rig.play_react()
+			voices.on_select(e["bed"])
 		"arrive", "treat_start":
 			_special_left = 0.0
 			var slot: BedSlot = beds[e["bed"]]
@@ -299,6 +312,7 @@ func handle_event(e: Dictionary, state: Dictionary) -> void:
 			slot.set_interactive(false)
 			slot.set_treating(0.0)
 			slot.rig.play_treat()
+			voices.on_treat_start(e["bed"])
 			_update_nurse_treat(e["bed"])
 		"treat_done":
 			var slot2: BedSlot = beds[e["bed"]]
@@ -306,12 +320,14 @@ func handle_event(e: Dictionary, state: Dictionary) -> void:
 			_special_anim = "thumbs_up"
 			_special_left = 1.02 if not reduced_motion else 0.6
 			nurse.perform("thumbs_up")
+			voices.on_treat_done(e["bed"])
 		"death":
 			var slot3: BedSlot = beds[e["bed"]]
 			slot3.show_dead(reduced_motion)
 			_special_anim = "concerned"
 			_special_left = 0.9
 			nurse.perform("concerned")
+			voices.on_death(e["bed"])
 		"shift_clear":
 			pass
 		"shift_loss":
@@ -328,6 +344,8 @@ func on_result(outcome: String) -> void:
 		beds[bed_id].set_focused(false)
 	if outcome == "clear":
 		nurse.perform("happy")
+	if voices != null:
+		voices.on_result(outcome)
 
 
 # ── Input helpers ───────────────────────────────────────────────────────────

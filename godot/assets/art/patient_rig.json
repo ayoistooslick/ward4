@@ -27,7 +27,9 @@
    ]
   },
   "hasArmB": true,
-  "hasProp": false
+  "hasProp": false,
+  "headEngine": "rgs",
+  "blink": true
  },
  "ivan": {
   "style": "panic",
@@ -57,7 +59,9 @@
    ]
   },
   "hasArmB": false,
-  "hasProp": true
+  "hasProp": true,
+  "headEngine": "rgs",
+  "blink": true
  },
  "sophie": {
   "style": "thrash",
@@ -87,7 +91,9 @@
    ]
   },
   "hasArmB": true,
-  "hasProp": false
+  "hasProp": false,
+  "headEngine": "rgs",
+  "blink": true
  },
  "derek": {
   "style": "cough",
@@ -117,7 +123,9 @@
    ]
   },
   "hasArmB": false,
-  "hasProp": false
+  "hasProp": false,
+  "headEngine": "rgs",
+  "blink": true
  },
  "ellen": {
   "style": "still",
@@ -147,7 +155,9 @@
    ]
   },
   "hasArmB": true,
-  "hasProp": false
+  "hasProp": false,
+  "headEngine": "rgs",
+  "blink": true
  },
  "noah": {
   "style": "wince",
@@ -177,7 +187,9 @@
    ]
   },
   "hasArmB": true,
-  "hasProp": false
+  "hasProp": false,
+  "headEngine": "rgs",
+  "blink": true
  },
  "claire": {
   "style": "gasp",
@@ -207,7 +219,9 @@
    ]
   },
   "hasArmB": true,
-  "hasProp": false
+  "hasProp": false,
+  "headEngine": "rgs",
+  "blink": true
  },
  "marcus": {
   "style": "curl",
@@ -237,7 +251,9 @@
    ]
   },
   "hasArmB": true,
-  "hasProp": false
+  "hasProp": false,
+  "headEngine": "rgs",
+  "blink": true
  },
  "grace": {
   "style": "still",
@@ -267,7 +283,9 @@
    ]
   },
   "hasArmB": true,
-  "hasProp": false
+  "hasProp": false,
+  "headEngine": "rgs",
+  "blink": true
  },
  "leo": {
   "style": "gasp",
@@ -297,7 +315,9 @@
    ]
   },
   "hasArmB": true,
-  "hasProp": false
+  "hasProp": false,
+  "headEngine": "rgs",
+  "blink": true
  },
  "amara": {
   "style": "quiet",
@@ -327,7 +347,9 @@
    ]
   },
   "hasArmB": true,
-  "hasProp": false
+  "hasProp": false,
+  "headEngine": "rgs",
+  "blink": true
  },
  "ben": {
   "style": "wince",
@@ -357,6 +379,8 @@
    ]
   },
   "hasArmB": true,
-  "hasProp": false
+  "hasProp": false,
+  "headEngine": "rgs",
+  "blink": true
  }
 }

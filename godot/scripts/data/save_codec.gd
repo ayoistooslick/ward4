@@ -318,14 +318,14 @@ static func load_from_path(path: String) -> Dictionary:
 
 # ── Settings (audio + accessibility) ───────────────────────────────────────
 static func default_settings() -> Dictionary:
-	return {"music": 0.6, "sfx": 0.8, "muted": false, "reduced_motion": false}
+	return {"music": 0.6, "sfx": 0.8, "patients": 0.8, "muted": false, "reduced_motion": false}
 
 
 static func sanitize_settings(raw) -> Dictionary:
 	var out: Dictionary = default_settings()
 	if not (raw is Dictionary):
 		return out
-	for key in ["music", "sfx"]:
+	for key in ["music", "sfx", "patients"]:
 		if raw.has(key) and _is_num(raw[key]):
 			out[key] = clampf(float(raw[key]), 0.0, 1.0)
 	for key in ["muted", "reduced_motion"]:

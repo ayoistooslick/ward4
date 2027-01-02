@@ -122,6 +122,9 @@ func _enter_title() -> void:
 	_bind_ward(_demo_shift())
 	ward.focus_title(true)
 	ward.set_frozen(false)
+	if ward.voices != null:
+		# The title screen shows the ward as a quiet backdrop: no patient voices.
+		ward.voices.set_paused(true)
 	ui.show_title()
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	_focus_bed = ""

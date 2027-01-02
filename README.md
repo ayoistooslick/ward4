@@ -88,7 +88,7 @@ godot/
     fonts/                    Fredoka + Nunito (SIL OFL, licence texts included)
     audio/*.mp3               music, ward ambience and 10 interaction sounds
   art_src/*.svg               SVG sources for every rasterised asset
-  tests/run_tests.gd          headless logic test suite (1790 assertions)
+  tests/run_tests.gd          headless logic test suite (1990 assertions)
 tools/art/                    hand-authored SVG art generators (Node) + review-sheet composer
 qa/preview_*.png              art review sheets (ward, patients, faces, nurse)
 qa/screens/*.png              browser captures of the finished game
@@ -164,6 +164,9 @@ godot --headless --path godot --export-release "Linux" build/linux/ward4.x86_64
 
 Serve `godot/build/web/` with any static file server, for example `python3 -m http.server 3000 -d godot/build/web`.
 
+
+Patient voices: each of the twelve patients has an individual audio profile built from CC0 human recordings (breaths, coughs, grunts, gasps). Profiles, sources and licences are in `godot/assets/credits/ASSET_CREDITS.md`. A dedicated `Patients` audio bus and a `Patient voices` slider sit beside music and sound effects.
+
 ### Assembling the deployment folder
 
 `deploy.json` publishes the `dist/` folder. It currently holds:
@@ -192,7 +195,7 @@ node tools/art/preview.mjs              # review sheets → qa/preview_*.png
 
 These checks were executed on the final code:
 
-- **Godot headless test suite** — `godot --headless --path godot --script res://tests/run_tests.gd` → `WARD 4 TESTS: 1790 passed, 0 failed`. Covers: cast and round data; bed rectangles, stands, corridor graph clearance and walk times; frozen pre-shift and clock start; walk and treatment timing; selection lock during walk/treatment; deadline boundaries at 9.9 / 10.0 / 10.01 s and 24.9 / 25.0 / 25.01 s; non-critical patients never dying; dead-bed lock; shift continuing after a death; timeout loss; exact result copy; Continue/ending flow; Retry reset; pause freeze; frame-rate independence (20/30/60/144 fps); run randomisation over 48 seeds (solvable, 4 unique patients per shift, 12 unique per run, deadlines follow the patient, every wrong first choice loses the 10 s patient); save round-trip, tampered/corrupt/wrong-version rejection, settings validation.
+- **Godot headless test suite** — `godot --headless --path godot --script res://tests/run_tests.gd` → `WARD 4 TESTS: 1990 passed, 0 failed`. Covers: cast and round data; bed rectangles, stands, corridor graph clearance and walk times; frozen pre-shift and clock start; walk and treatment timing; selection lock during walk/treatment; deadline boundaries at 9.9 / 10.0 / 10.01 s and 24.9 / 25.0 / 25.01 s; non-critical patients never dying; dead-bed lock; shift continuing after a death; timeout loss; exact result copy; Continue/ending flow; Retry reset; pause freeze; frame-rate independence (20/30/60/144 fps); run randomisation over 48 seeds (solvable, 4 unique patients per shift, 12 unique per run, deadlines follow the patient, every wrong first choice loses the 10 s patient); save round-trip, tampered/corrupt/wrong-version rejection, settings validation.
 - **Real browser run of the exported web build** (Chromium through the preview hostname, 1280 × 720 unless noted):
   - full three-shift run cleared in one run: pre-shift forms → walk → treat → thumbs-up badges → "Shift Cleared" (0:04 and larger margins) → Continue → final "Ward 4 Cleared" ending;
   - wrong first choice: the 10 s patient dies at 10 s, alert toast `Patient Paul is dead.`, dead bed desaturated with a rest badge, clicking the dead bed is ignored, shift lost when all remaining patients were treated, "Shift Lost" dialog with the exact message;

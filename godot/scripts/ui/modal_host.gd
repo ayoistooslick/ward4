@@ -333,10 +333,11 @@ func _toggle_row(label: String, key: String, on_text: String, off_text: String, 
 func _build_sound() -> void:
 	_set_width(640)
 	_content.add_child(_heading("Sound & Accessibility", UiStyle.INK, 38))
-	_content.add_child(_body("Gentle guitar, piano and marimba carry the ward. Adjust the mix to suit you.", 17, UiStyle.INK_SOFT))
+	_content.add_child(_body("Gentle guitar, piano and marimba carry the ward. Each patient has their own quiet voice.", 17, UiStyle.INK_SOFT))
 	_content.add_child(_spacer(2))
 	_content.add_child(_slider_row("Music", "music", float(_settings["music"])))
 	_content.add_child(_slider_row("Sound effects", "sfx", float(_settings["sfx"])))
+	_content.add_child(_slider_row("Patient voices", "patients", float(_settings["patients"])))
 	_content.add_child(_spacer(2))
 	_content.add_child(_toggle_row("Mute all sound", "muted", "On", "Off", bool(_settings["muted"])))
 	_content.add_child(_toggle_row("Reduced motion", "reduced_motion", "On", "Off", bool(_settings["reduced_motion"])))

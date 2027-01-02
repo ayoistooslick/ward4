@@ -44,7 +44,7 @@ func _ready() -> void:
 
 
 func _setup_buses() -> void:
-	for bus_name in ["Music", "SFX"]:
+	for bus_name in ["Music", "SFX", "Patients"]:
 		var idx: int = AudioServer.get_bus_index(bus_name)
 		if idx == -1:
 			AudioServer.add_bus()
@@ -75,6 +75,13 @@ func apply_settings(new_settings: Dictionary, persist: bool = true) -> void:
 		var sv: float = float(settings["sfx"])
 		AudioServer.set_bus_mute(sfx_idx, sv <= 0.001)
 		AudioServer.set_bus_volume_db(sfx_idx, linear_to_db(maxf(0.0001, sv)))
+	# Patient voices sit on their own bus so they can be balanced separately
+	# from the interaction effects and the soundtrack.
+	var pat_idx: int = AudioServer.get_bus_index("Patients")
+	if pat_idx >= 0:
+		var pv: float = float(settings.get("patients", 0.8))
+		AudioServer.set_bus_mute(pat_idx, pv <= 0.001)
+		AudioServer.set_bus_volume_db(pat_idx, linear_to_db(maxf(0.0001, pv)))
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), bool(settings["muted"]))
 	if persist:
 		Save.save_settings(settings)

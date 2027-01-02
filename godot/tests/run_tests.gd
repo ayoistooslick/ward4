@@ -21,6 +21,7 @@ func _initialize() -> void:
 	test_frame_rate_independence()
 	test_randomisation()
 	test_save_codec()
+	test_patient_voices()
 	print("")
 	print("WARD 4 TESTS: %d passed, %d failed (%d ms)" % [passed, failed, Time.get_ticks_msec() - t0])
 	for f in failures:
@@ -660,7 +661,225 @@ func test_save_codec() -> void:
 	check(end_state["phase"] == "ending", "ending reached")
 	check(SaveCodec.parse_save_text(JSON.stringify(SaveCodec.build_envelope(end_state, 1.0)))["ok"], "ending snapshot validates")
 	# Settings sanitisation / clamping.
-	var s: Dictionary = SaveCodec.sanitize_settings({"music": 2.0, "sfx": -1.0, "muted": true, "reduced_motion": "yes", "junk": 3})
-	check(s["music"] == 1.0 and s["sfx"] == 0.0 and s["muted"] == true and s["reduced_motion"] == false, "settings are clamped and sanitised")
+	var s: Dictionary = SaveCodec.sanitize_settings({"music": 2.0, "sfx": -1.0, "patients": 3.0, "muted": true, "reduced_motion": "yes", "junk": 3})
+	check(s["music"] == 1.0 and s["sfx"] == 0.0 and s["patients"] == 1.0 and s["muted"] == true and s["reduced_motion"] == false, "settings are clamped and sanitised")
+	check(SaveCodec.default_settings().has("patients") and float(SaveCodec.default_settings()["patients"]) == 0.8, "patient voice volume has a default")
+	var old_settings: Dictionary = SaveCodec.sanitize_settings({"music": 0.4, "sfx": 0.5, "muted": false, "reduced_motion": false})
+	check(old_settings["music"] == 0.4 and old_settings["sfx"] == 0.5 and float(old_settings["patients"]) == 0.8, "older settings keep music and effects and gain patient volume")
 	var s2: Dictionary = SaveCodec.load_settings_from_path("user://ward4_no_settings.json")
 	check(s2 == SaveCodec.default_settings(), "missing settings fall back to defaults")
+
+
+# ── Patient voices, characters and audio profiles ───────────────────────────
+func test_patient_voices() -> void:
+	# 1. Every patient has a profile with a real, distinct sound identity.
+	var ids: Array = CastData.PATIENTS.map(func(p): return p["id"])
+	check(ids.size() == 12, "twelve patients in the cast")
+	var signatures := {}
+	var clip_sets := {}
+	for pid in ids:
+		check(PatientVoiceData.has_profile(pid), "voice profile exists for %s" % pid)
+		var prof: Dictionary = PatientVoiceData.get_profile(pid)
+		if prof.is_empty():
+			continue
+		var pool: Array = prof["idle"]
+		check(pool.size() >= 2, "%s has a varied idle pool" % pid)
+		var sig := "%s|%s|%s|%s" % [str(prof["interval"]), str(prof["pitch"]), str(prof["db"]), str(pool.map(func(e): return e[0]))]
+		signatures[sig] = true
+		var names: Array = pool.map(func(e): return e[0])
+		names.sort()
+		# Two patients must not share the exact same idle pool and timing.
+		var pool_key := str(names)
+		check(not clip_sets.has(pool_key), "%s does not repeat another patient's exact sound pool" % pid)
+		clip_sets[pool_key] = pid
+		for entry in prof["idle"] + prof["calm"]:
+			check(FileAccess.file_exists(PatientVoiceData.PATIENT_DIR + str(entry[0]) + ".ogg"), "clip %s exists for %s" % [str(entry[0]), pid])
+		check(FileAccess.file_exists(PatientVoiceData.PATIENT_DIR + str(prof["react"][0]) + ".ogg"), "reaction clip exists for %s" % pid)
+		check(float(prof["interval"][1]) > float(prof["interval"][0]), "%s idle interval has a random range" % pid)
+		check(float(prof["pitch"][1]) > float(prof["pitch"][0]), "%s has pitch variation" % pid)
+	check(signatures.size() == 12, "every patient has a unique voice signature (%d/12)" % signatures.size())
+	check(FileAccess.file_exists(PatientVoiceData.EVENT_DIR + "final_breath.ogg"), "final breath event cue exists")
+	check(FileAccess.file_exists(PatientVoiceData.EVENT_DIR + "treat_success.ogg"), "treatment success event cue exists")
+	for clip in PatientVoiceData.all_clip_names():
+		check(FileAccess.file_exists(PatientVoiceData.PATIENT_DIR + str(clip) + ".ogg"), "voice library clip %s exists" % str(clip))
+	# Pan: left beds sit left of centre, right beds right of centre.
+	check(PatientVoiceData.pan_for_bed("A") < -0.1 and PatientVoiceData.pan_for_bed("B") < -0.1, "left beds pan left")
+	check(PatientVoiceData.pan_for_bed("C") > 0.05 and PatientVoiceData.pan_for_bed("D") > 0.05, "right beds pan right")
+
+	# 2. Headless state machine (no audio output needed).
+	PatientVoice.active_idles = 0
+	var v := PatientVoice.new()
+	get_root().add_child(v)
+	v.stream_provider = func(_name: String, _is_event: bool) -> AudioStream: return null
+	v.setup("A", "paul", 77)
+	check(v.state == "idle" and not v.locked and not v.active, "new voice is idle and not locked")
+	v.start_waiting(0.0)
+	check(v.active and v.state == "idle", "voice starts waiting")
+	v._process(100.0)
+	var paul_clips: Array = PatientVoiceData.get_profile("paul")["idle"].map(func(e): return e[0])
+	check(paul_clips.has(v.last_clip), "waiting patient picks a clip from their own pool (%s)" % v.last_clip)
+	check(v.stats["idle_scheduled"] == 1, "idle sound is scheduled after the waiting delay")
+	# Determinism: same seed -> same first clip; another patient differs in pool.
+	var v_same := PatientVoice.new()
+	get_root().add_child(v_same)
+	v_same.stream_provider = v.stream_provider
+	v_same.setup("A", "paul", 77)
+	v_same.start_waiting(0.0)
+	v_same._process(100.0)
+	check(v_same.last_clip == v.last_clip, "voice randomisation is deterministic for a run seed")
+	# Selection reaction.
+	var before_react: int = int(v.stats["react_played"])
+	check(v.on_select(), "selection plays a reaction")
+	check(int(v.stats["react_played"]) == before_react + 1, "reaction counted")
+	check(v.last_clip == str(PatientVoiceData.get_profile("paul")["react"][0]), "reaction uses the patient's own clip")
+	# Treatment: distress stops, calm pool takes over.
+	v.start_treating()
+	check(v.state == "calm", "treatment switches the voice to calm")
+	v._process(100.0)
+	var calm_clips: Array = PatientVoiceData.get_profile("paul")["calm"].map(func(e): return e[0])
+	check(calm_clips.has(v.last_clip), "during/after treatment only calm sounds play (%s)" % v.last_clip)
+	check(v.stats["idle_stopped"] == 0, "nothing was playing to stop in the fake-stream test")
+	# Treatment success cue.
+	v.on_treat_done()
+	check(int(v.stats["done_played"]) == 1 and v.last_clip == "treat_success", "treatment success plays the positive cue")
+	check(v.state == "calm", "treated patient stays calm")
+	# Death: one final breath, lock, silence forever.
+	var first_death: bool = v.on_death()
+	check(first_death, "first death handling plays the final breath")
+	check(int(v.stats["death_cue_played"]) == 1 and v.last_clip == "final_breath", "final breath cue played once")
+	check(v.locked and v.state == "dead" and not v.active, "dead voice is locked")
+	var second_death: bool = v.on_death()
+	check(not second_death, "a repeated death event is ignored")
+	check(int(v.stats["death_cue_played"]) == 1, "final breath never repeats")
+	var scheduled_before: int = int(v.stats["idle_scheduled"])
+	v._process(100.0)
+	check(int(v.stats["idle_scheduled"]) == scheduled_before, "dead patient never schedules idle sounds again")
+	check(not v.on_select(), "dead patient does not react to selection")
+	v.on_treat_done()
+	check(int(v.stats["done_played"]) == 1, "dead patient does not play a treatment cue")
+	# Restore: a dead patient from a save is locked without replaying the cue.
+	v.setup("A", "paul", 77)
+	v.restore_dead()
+	check(v.locked and int(v.stats["death_cue_played"]) == 0, "restored dead patient is locked and silent")
+	# Restore: treated patient is calm, no cue.
+	v.setup("A", "paul", 77)
+	v.restore_treated()
+	check(v.state == "calm" and v.active and int(v.stats["done_played"]) == 0, "restored treated patient is calm without a cue")
+	# Pause stops scheduling.
+	var sched0: int = int(v.stats["idle_scheduled"])
+	v.set_paused(true)
+	v._process(100.0)
+	check(int(v.stats["idle_scheduled"]) == sched0, "paused voice does not schedule sounds")
+	v.set_paused(false)
+	v._process(100.0)
+	check(int(v.stats["idle_scheduled"]) == sched0 + 1, "unpaused voice resumes")
+	# Idle sounds never stack on one patient channel.
+	v._idle_playing = true
+	var sched1: int = int(v.stats["idle_scheduled"])
+	v._process(100.0)
+	check(int(v.stats["idle_scheduled"]) == sched1, "one patient channel never stacks idle clips")
+	v._idle_playing = false
+	v.queue_free()
+	v_same.queue_free()
+
+	# 3. Global overlap limit: at most two patients vocalise at once, events bypass it.
+	PatientVoice.active_idles = 0
+	var real_stream: AudioStream = load(PatientVoiceData.PATIENT_DIR + "breath_calm_c.ogg")
+	var real_provider := func(_name: String, _is_event: bool) -> AudioStream: return real_stream
+	var voices: Array = []
+	for pair in [["A", "paul"], ["B", "sophie"], ["C", "derek"]]:
+		var pv := PatientVoice.new()
+		get_root().add_child(pv)
+		pv.stream_provider = real_provider
+		pv.setup(pair[0], pair[1], 5)
+		pv.start_waiting(0.0)
+		voices.append(pv)
+	for pv in voices:
+		pv._process(50.0)
+	check(PatientVoice.active_idles == 2, "at most two idle voices sound at once (%d)" % PatientVoice.active_idles)
+	check(int(voices[2].stats["idle_skipped_overlap"]) == 1, "overlapping idle voice is skipped")
+	# The priority event (select reaction) still plays.
+	check(voices[2].on_select(), "priority reaction plays even when idle voices are full")
+	voices[0]._release_idle_slot()
+	check(PatientVoice.active_idles == 1, "finished idle voice frees its slot")
+	voices[2]._process(5.0)
+	check(int(voices[2].stats["idle_played"]) == 1, "skipped voice plays once a slot is free")
+	for pv in voices:
+		pv.queue_free()
+	PatientVoice.active_idles = 0
+
+	# 4. One patient's death leaves the others untouched.
+	var wv := WardVoices.new()
+	get_root().add_child(wv)
+	for child in wv.get_children():
+		child.stream_provider = func(_name: String, _is_event: bool) -> AudioStream: return null
+	var st: Dictionary = SimEngine.start_run(null, 424242)
+	wv.bind(st["shift"]["patients"])
+	var dead_bed := bed_of(st, "paul")
+	var voices_before := {}
+	for bed in ["A", "B", "C", "D"]:
+		voices_before[bed] = wv.voice_for(bed).patient_id
+		check(wv.voice_for(bed).active, "bound voice %s is active" % bed)
+	wv.on_death(dead_bed)
+	check(wv.voice_for(dead_bed).locked and wv.voice_for(dead_bed).state == "dead", "dead bed voice is locked")
+	for bed in ["A", "B", "C", "D"]:
+		if bed == dead_bed:
+			continue
+		var other: PatientVoice = wv.voice_for(bed)
+		check(not other.locked and other.active, "other bed %s keeps its voice after a death" % bed)
+		var before: int = int(other.stats["idle_scheduled"])
+		other._process(100.0)
+		check(int(other.stats["idle_scheduled"]) == before + 1, "other bed %s still vocalises after a death" % bed)
+	# Patient identity stays with the bed mapping.
+	wv.bind(st["shift"]["patients"])
+	check(wv.voice_for(dead_bed).patient_id == voices_before[dead_bed], "voice binding is stable")
+	# Shift loss quiets waiting voices, treated stay calm.
+	var st2: Dictionary = SimEngine.start_run(null, 424242)
+	SimEngine.begin_shift(st2)
+	wv.bind(st2["shift"]["patients"])
+	wv.on_result("loss")
+	for bed in ["A", "B", "C", "D"]:
+		check(wv.voice_for(bed).state == "idle" and not wv.voice_for(bed).active, "untreated voice %s is quiet after a shift loss" % bed)
+	wv.queue_free()
+	PatientVoice.active_idles = 0
+
+	# 5. Characters: twelve distinct RGS-built heads with expression sets.
+	var head_hashes := {}
+	for pid in ids:
+		var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/patient_rig.json")).get(pid, {})
+		check(str(meta.get("headEngine", "")) == "rgs", "%s uses the RGS character head" % pid)
+		for suffix in ["head", "face_blink", "face_react", "face_treat", "face_relief", "face_dead"]:
+			var path := "res://assets/art/patient_%s_%s.png" % [pid, suffix]
+			check(FileAccess.file_exists(path), "character image %s exists" % path)
+			check(ResourceLoader.exists(path), "character image %s is imported" % path)
+		var head_bytes: PackedByteArray = FileAccess.get_file_as_bytes("res://assets/art/patient_%s_head.png" % pid)
+		head_hashes[head_bytes.get_string_from_ascii()] = true if head_bytes.size() == 0 else head_hashes.get(head_bytes.get_string_from_ascii(), 0)
+		head_hashes[pid] = head_bytes.size()
+	var sizes := {}
+	for pid in ids:
+		sizes[int(head_hashes[pid])] = true
+	check(sizes.size() >= 8, "patient head images differ in content (%d distinct sizes)" % sizes.size())
+	# Rig metadata keeps every patient's own motion data.
+	var rig_meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/patient_rig.json"))
+	check(rig_meta.size() == 12, "rig metadata covers twelve patients")
+
+	# 6. Animation timing: rigs exist and nobody shares the same rhythm.
+	var rigs: Array = []
+	for pid in ids:
+		var rig := PatientRig.new()
+		get_root().add_child(rig)
+		rig.setup(pid)
+		rigs.append([pid, rig])
+		for anim_name in ["idle", "react", "treat", "thumbs_up", "relief_idle", "dead"]:
+			check(rig.anim.has_animation(anim_name), "%s rig has animation %s" % [pid, anim_name])
+		var idle_anim: Animation = rig.anim.get_animation("idle")
+		check(idle_anim != null and idle_anim.loop_mode == Animation.LOOP_LINEAR, "%s idle animates in a loop" % pid)
+		check(rig.timing["blink_times"].size() >= 1, "%s blinks in idle" % pid)
+		check(rig.timing["react_times"].size() >= 1, "%s changes expression in idle" % pid)
+	var rhythms := {}
+	for pair in rigs:
+		var key := "%.3f|%.2f|%.2f|%d|%d" % [float(pair[1].timing["length"]), float(pair[1].timing["bounce_amp"]), float(pair[1].timing["breath_amp"]), int(pair[1].timing["bounce_cycles"]), int(pair[1].timing["breath_cycles"])]
+		rhythms[key] = true
+	check(rhythms.size() == 12, "all twelve patients have individual motion timing (%d/12)" % rhythms.size())
+	for pair in rigs:
+		pair[1].queue_free()

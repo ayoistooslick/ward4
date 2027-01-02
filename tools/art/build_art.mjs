@@ -11,6 +11,7 @@ import { buildWard } from './ward.mjs';
 import { buildBeds } from './bed.mjs';
 import { buildNurse } from './nurse.mjs';
 import { buildPatients, PATIENT_ART_IDS } from './patients.mjs';
+import { buildRgsPatients } from './rgs_patients.mjs';
 import { buildUi } from './ui.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -35,6 +36,12 @@ if (which === 'patients' || which === 'all') {
   const { out, meta } = buildPatients(ROOT, emit);
   results.push(...out);
   writeFileSync(join(ART, 'patient_rig.json'), JSON.stringify(meta, null, 1));
+  // Replace the patient heads with the RGS_Dev vector-character builds
+  // (recoloured pack parts + hand-authored overlays); see rgs_patients.mjs.
+  results.push(...buildRgsPatients(ROOT));
+}
+if (which === 'rgs') {
+  results.push(...buildRgsPatients(ROOT));
 }
 if (which === 'ui' || which === 'all') results.push(...buildUi(ROOT, emit));
 
